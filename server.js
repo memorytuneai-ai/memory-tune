@@ -345,7 +345,7 @@ app.use(express.static(__dirname, { dotfiles: "deny", index: false, extensions: 
 app.set("trust proxy", true);
 
 // Meta (Facebook) Conversions API
-const FB_PIXEL_ID = process.env.FB_PIXEL_ID || '1059417279668192';
+const FB_PIXEL_ID = process.env.FB_PIXEL_ID || '1734777067986344';
 const FB_CAPI_TOKEN = process.env.FB_CAPI_TOKEN || '';
 
 function hashForFB(str) {
