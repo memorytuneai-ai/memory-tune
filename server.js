@@ -154,6 +154,14 @@ app.get("/my-songs", (req, res) => {
     res.sendFile(path.join(__dirname, "minhas-musicas.html"));
 });
 
+app.get("/admin", (req, res) => {
+    res.sendFile(path.join(__dirname, "admin.html"));
+});
+
+app.get("/admin.html", (req, res) => {
+    res.sendFile(path.join(__dirname, "admin.html"));
+});
+
 app.get("/create-song", (req, res) => {
     res.redirect(301, "/questionario");
 });

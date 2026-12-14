@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Memory Tune</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="icon" type="image/jpeg" href="memory-tune-tab-logo.jpeg?v=20260515-tablogo">
+    <meta name="theme-color" content="#121212">
+    <style>
+        :root {
+            --bg-main: #0f0f10;
+            --bg-card: #18181b;
+            --bg-subtle: #202024;
+            --border: rgba(255, 255, 255, 0.08);
+            --copper: #e09f67;
+            --copper-dark: #b87333;
+            --green: #4ade80;
+            --amber: #fbbf24;
+            --red: #f87171;
+            --text: #f4f4f5;
+            --muted: #a1a1aa;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: var(--bg-main);
+            color: var(--text);
+            font-family: 'Manrope', sans-serif;
+            font-size: 14px;
+            line-height: 1.5;
+            min-height: 100vh;
+        }
+        .container {
+            max-width: 1280px;
+            margin: 0 auto;
+            padding: 0 20px;
+        }
+        /* Header */
+        .admin-header {
+            background: rgba(24, 24, 27, 0.95);
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 50;
+            backdrop-filter: blur(10px);
+        }
+        .admin-topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 64px;
+            gap: 12px;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #fff;
+        }
+        .brand img { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; }
+        .brand-text { font-weight: 800; letter-spacing: 0.1em; font-size: 0.95rem; }
+        .brand-badge {
+            font-size: 0.68rem;
+            background: rgba(224, 159, 103, 0.18);
+            color: var(--copper);
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+        }
+        .header-actions { display: flex; align-items: center; gap: 10px; }
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 0.82rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: 1px solid var(--border);
+            background: var(--bg-subtle);
+            color: var(--text);
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+        .btn:hover { border-color: var(--copper); color: var(--copper); }
+        .btn-primary {
+            background: linear-gradient(135deg, #d88d4a, #a65f26);
+            border-color: transparent;
+            color: #fff;
+        }
+        .btn-primary:hover { color: #fff; opacity: 0.92; }
+
+        /* Login Screen */
+        .login-wrap {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: calc(100vh - 64px);
+            padding: 20px;
+        }
+        .login-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 36px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+        .login-card h1 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 1.9rem;
+            margin-bottom: 8px;
+        }
+        .login-card p { color: var(--muted); font-size: 0.85rem; margin-bottom: 20px; }
+        .login-card input {
+            width: 100%;
+            padding: 12px 14px;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: #fff;
+            margin-bottom: 14px;
+            font-size: 0.92rem;
+            outline: none;
+        }
+        .login-card input:focus { border-color: var(--copper); }
+        .login-error { color: var(--red); font-size: 0.82rem; margin-bottom: 12px; }
+
+        /* Main Dashboard */
+        .dashboard-main { padding: 24px 0 60px; }
+        .period-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+        .period-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+        .period-pill {
+            padding: 7px 14px;
+            border-radius: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: var(--muted);
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .period-pill.is-active {
+            background: rgba(224, 159, 103, 0.18);
+            border-color: var(--copper);
+            color: var(--copper);
+        }
+        .custom-dates { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .custom-dates input[type="date"] {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+        }
+
+        /* KPI Grid */
+        .kpi-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 16px;
+            margin-bottom: 24px;
+        }
+        .kpi-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+        }
+        .kpi-label {
+            font-size: 0.78rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .kpi-value {
+            font-size: 2rem;
+            font-weight: 800;
+            margin: 8px 0 4px;
+            color: #fff;
+        }
+        .kpi-sub { font-size: 0.78rem; color: var(--muted); }
+        .kpi-card.is-revenue .kpi-value { color: var(--copper); }
+        .kpi-card.is-paid .kpi-value { color: var(--green); }
+        .kpi-card.is-pending .kpi-value { color: var(--amber); }
+
+        /* Filters */
+        .filters-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 20px;
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr 1fr;
+            gap: 12px;
+        }
+        @media (max-width: 850px) {
+            .filters-card { grid-template-columns: 1fr 1fr; }
+        }
+        @media (max-width: 520px) {
+            .filters-card { grid-template-columns: 1fr; }
+        }
+        .filter-input, .filter-select {
+            width: 100%;
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            color: #fff;
+            padding: 9px 12px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            outline: none;
+        }
+        .filter-input:focus, .filter-select:focus { border-color: var(--copper); }
+
+        /* Table */
+        .table-card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            overflow: hidden;
+        }
+        .table-wrap { overflow-x: auto; }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 0.85rem;
+        }
+        th {
+            background: var(--bg-subtle);
+            color: var(--muted);
+            font-weight: 700;
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        td {
+            padding: 13px 16px;
+            border-bottom: 1px solid var(--border);
+            vertical-align: middle;
+        }
+        tr:last-child td { border-bottom: none; }
+        tr:hover td { background: rgba(255, 255, 255, 0.02); }
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.74rem;
+            font-weight: 700;
+        }
+        .status-paid { background: rgba(74, 222, 128, 0.14); color: var(--green); }
+        .status-pending { background: rgba(251, 191, 36, 0.14); color: var(--amber); }
+        .customer-sub { font-size: 0.76rem; color: var(--muted); display: block; }
+        .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
+
+        /* Modal */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .modal-backdrop[hidden] { display: none; }
+        .modal-box {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            max-width: 680px;
+            width: 100%;
+            max-height: 88vh;
+            overflow-y: auto;
+            padding: 26px;
+        }
+        .modal-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid var(--border);
+        }
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--muted);
+            font-size: 1.2rem;
+            cursor: pointer;
+        }
+        .detail-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 16px;
+            font-size: 0.84rem;
+        }
+        .detail-item strong { color: var(--muted); display: block; font-size: 0.72rem; text-transform: uppercase; }
+        .lyrics-pre {
+            background: var(--bg-main);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            white-space: pre-wrap;
+            font-family: inherit;
+            font-size: 0.84rem;
+            line-height: 1.6;
+            color: #e4e4e7;
+            max-height: 260px;
+            overflow-y: auto;
+            margin-top: 8px;
+        }
+        .audio-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+        .audio-row audio { width: 100%; height: 36px; }
+    </style>
+</head>
+
+<body>
+    <header class="admin-header">
+        <div class="container admin-topbar">
+            <a href="/" class="brand">
+                <img src="logo.png?v=memorytune-20260510" alt="Memory Tune" onerror="this.style.display='none'">
+                <span class="brand-text">MEMORY TUNE</span>
+                <span class="brand-badge">ADMIN</span>
+            </a>
+            <div class="header-actions" id="headerActions" hidden>
+                <button type="button" class="btn" id="btnRefresh"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+                <button type="button" class="btn btn-primary" id="btnExportCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
+                <button type="button" class="btn" id="btnLogout" title="Lock Admin"><i class="fa-solid fa-right-from-bracket"></i></button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Login View -->
+    <div class="login-wrap" id="loginView">
+        <form class="login-card" id="loginForm">
+            <h1>Admin Access</h1>
+            <p>Enter your <code>ADMIN_SECRET</code> token to view orders, revenue, and analytics.</p>
+            <input type="password" id="adminSecretInput" placeholder="Admin Secret Token" required>
+            <div class="login-error" id="loginError" hidden></div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px;">
+                <i class="fa-solid fa-lock-open"></i> Unlock Dashboard
+            </button>
+        </form>
+    </div>
+
+    <!-- Dashboard View -->
+    <main class="container dashboard-main" id="dashboardView" hidden>
+        <!-- Period Selector -->
+        <div class="period-bar">
+            <div class="period-pills">
+                <button type="button" class="period-pill is-active" data-period="today">Today</button>
+                <button type="button" class="period-pill" data-period="7d">Last 7 days</button>
+                <button type="button" class="period-pill" data-period="30d">Last 30 days</button>
+                <button type="button" class="period-pill" data-period="all">All time</button>
+                <button type="button" class="period-pill" data-period="custom">Custom</button>
+            </div>
+            <div class="custom-dates" id="customDatesBox" hidden>
+                <input type="date" id="dateFrom">
+                <span style="color: var(--muted);">to</span>
+                <input type="date" id="dateTo">
+            </div>
+        </div>
+
+        <!-- KPIs -->
+        <div class="kpi-grid">
+            <div class="kpi-card is-revenue">
+                <div class="kpi-label">Revenue (Paid) <i class="fa-solid fa-sterling-sign"></i></div>
+                <div class="kpi-value" id="kpiRevenue">£0.00</div>
+                <div class="kpi-sub" id="kpiAvgTicket">Avg ticket: £0.00</div>
+            </div>
+            <div class="kpi-card is-paid">
+                <div class="kpi-label">Paid Orders <i class="fa-solid fa-circle-check"></i></div>
+                <div class="kpi-value" id="kpiPaid">0</div>
+                <div class="kpi-sub" id="kpiConversion">Conversion: 0%</div>
+            </div>
+            <div class="kpi-card is-pending">
+                <div class="kpi-label">Pending Orders <i class="fa-solid fa-clock"></i></div>
+                <div class="kpi-value" id="kpiPending">0</div>
+                <div class="kpi-sub">Awaiting checkout completion</div>
+            </div>
+            <div class="kpi-card">
+                <div class="kpi-label">Total Orders <i class="fa-solid fa-music"></i></div>
+                <div class="kpi-value" id="kpiTotal">0</div>
+                <div class="kpi-sub" id="kpiPeriodLabel">Selected period</div>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="filters-card">
+            <input type="text" id="filterSearch" class="filter-input" placeholder="Search name, email, phone, session ID...">
+            <select id="filterStatus" class="filter-select">
+                <option value="all">All Statuses</option>
+                <option value="paid">Paid only</option>
+                <option value="pending">Pending only</option>
+            </select>
+            <select id="filterOccasion" class="filter-select">
+                <option value="all">All Occasions</option>
+            </select>
+            <select id="filterStyle" class="filter-select">
+                <option value="all">All Styles</option>
+            </select>
+        </div>
+
+        <!-- Orders Table -->
+        <div class="table-card">
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Customer</th>
+                            <th>Occasion &amp; Style</th>
+                            <th>Status</th>
+                            <th>Amount</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ordersTableBody"></tbody>
+                </table>
+            </div>
+            <div class="empty-state" id="emptyState" hidden>No orders match the selected period and filters.</div>
+        </div>
+    </main>
+
+    <!-- Order Detail Modal -->
+    <div class="modal-backdrop" id="detailModal" hidden>
+        <div class="modal-box">
+            <div class="modal-head">
+                <h2 id="modalTitle" style="font-family: 'Cormorant Garamond', serif; font-size: 1.6rem;">Order Details</h2>
+                <button type="button" class="modal-close" id="modalClose"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <div class="detail-grid" id="modalMeta"></div>
+            <div id="modalAudioBox" class="audio-row" hidden>
+                <div>
+                    <strong style="font-size: 0.78rem; color: var(--muted);">Version 1</strong>
+                    <audio controls id="modalAudio1"></audio>
+                </div>
+                <div>
+                    <strong style="font-size: 0.78rem; color: var(--muted);">Version 2</strong>
+                    <audio controls id="modalAudio2"></audio>
+                </div>
+            </div>
+            <div style="margin-top: 16px;">
+                <strong style="font-size: 0.78rem; color: var(--muted); text-transform: uppercase;">Lyrics</strong>
+                <pre class="lyrics-pre" id="modalLyrics"></pre>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const TOKEN_KEY = "mt_admin_secret";
+        let allOrders = [];
+        let activePeriod = "today";
+
+        const loginView = document.getElementById("loginView");
+        const dashboardView = document.getElementById("dashboardView");
+        const headerActions = document.getElementById("headerActions");
+        const loginForm = document.getElementById("loginForm");
+        const adminSecretInput = document.getElementById("adminSecretInput");
+        const loginError = document.getElementById("loginError");
+
+        function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
+        function setToken(t) { sessionStorage.setItem(TOKEN_KEY, t); }
+        function clearToken() { sessionStorage.removeItem(TOKEN_KEY); }
+
+        function escapeHtml(str) {
+            return String(str || "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;");
+        }
+
+        async function fetchOrders(token) {
+            const res = await fetch("/api/admin/orders-report", {
+                headers: { "Authorization": `Bearer ${token}` }
+            });
+            if (res.status === 401 || res.status === 403) {
+                throw new Error("Invalid or unconfigured Admin Secret.");
+            }
+            if (!res.ok) throw new Error("Failed to load orders.");
+            const data = await res.json();
+            return data.items || [];
+        }
+
+        async function initDashboard(token) {
+            try {
+                allOrders = await fetchOrders(token);
+                setToken(token);
+                loginView.hidden = true;
+                dashboardView.hidden = false;
+                headerActions.hidden = false;
+                populateDynamicFilters();
+                renderDashboard();
+            } catch (err) {
+                clearToken();
+                loginView.hidden = false;
+                dashboardView.hidden = true;
+                headerActions.hidden = true;
+                loginError.textContent = err.message;
+                loginError.hidden = false;
+            }
+        }
+
+        loginForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            loginError.hidden = true;
+            initDashboard(adminSecretInput.value.trim());
+        });
+
+        document.getElementById("btnLogout").addEventListener("click", () => {
+            clearToken();
+            location.reload();
+        });
+
+        document.getElementById("btnRefresh").addEventListener("click", () => {
+            initDashboard(getToken());
+        });
+
+        document.getElementById("btnExportCsv").addEventListener("click", () => {
+            window.location.href = `/api/admin/orders-report.csv?admin_secret=${encodeURIComponent(getToken())}`;
+        });
+
+        function populateDynamicFilters() {
+            const occSet = new Set();
+            const styleSet = new Set();
+            allOrders.forEach((o) => {
+                if (o.occasion) occSet.add(o.occasion);
+                if (o.style) styleSet.add(o.style);
+            });
+            const occSel = document.getElementById("filterOccasion");
+            const styleSel = document.getElementById("filterStyle");
+            occSel.innerHTML = '<option value="all">All Occasions</option>' + Array.from(occSet).sort().map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+            styleSel.innerHTML = '<option value="all">All Styles</option>' + Array.from(styleSet).sort().map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
+        }
+
+        function getOrderDate(o) {
+            return new Date(o.paid_at || o.updated_at || o.created_at || 0);
+        }
+
+        function isInPeriod(date) {
+            if (isNaN(date.getTime())) return activePeriod === "all";
+            const now = new Date();
+            if (activePeriod === "all") return true;
+            if (activePeriod === "today") {
+                return date.toDateString() === now.toDateString();
+            }
+            if (activePeriod === "7d") {
+                const start = new Date(now);
+                start.setDate(now.getDate() - 7);
+                return date >= start;
+            }
+            if (activePeriod === "30d") {
+                const start = new Date(now);
+                start.setDate(now.getDate() - 30);
+                return date >= start;
+            }
+            if (activePeriod === "custom") {
+                const from = document.getElementById("dateFrom").value;
+                const to = document.getElementById("dateTo").value;
+                if (from && date < new Date(from + "T00:00:00")) return false;
+                if (to && date > new Date(to + "T23:59:59")) return false;
+                return true;
+            }
+            return true;
+        }
+
+        function renderDashboard() {
+            const search = document.getElementById("filterSearch").value.trim().toLowerCase();
+            const status = document.getElementById("filterStatus").value;
+            const occasion = document.getElementById("filterOccasion").value;
+            const style = document.getElementById("filterStyle").value;
+
+            const periodOrders = allOrders.filter(o => isInPeriod(getOrderDate(o)));
+
+            // KPIs based on period
+            const paidInPeriod = periodOrders.filter(o => Boolean(o.paid));
+            const pendingInPeriod = periodOrders.filter(o => !o.paid);
+            const revenue = paidInPeriod.reduce((sum, o) => sum + (Number(o.amount_gbp || o.amount || 2.99)), 0);
+            const conv = periodOrders.length ? ((paidInPeriod.length / periodOrders.length) * 100).toFixed(1) : "0.0";
+            const avg = paidInPeriod.length ? (revenue / paidInPeriod.length).toFixed(2) : "0.00";
+
+            document.getElementById("kpiRevenue").textContent = `£${revenue.toFixed(2)}`;
+            document.getElementById("kpiAvgTicket").textContent = `Avg ticket: £${avg}`;
+            document.getElementById("kpiPaid").textContent = paidInPeriod.length;
+            document.getElementById("kpiConversion").textContent = `Conversion: ${conv}%`;
+            document.getElementById("kpiPending").textContent = pendingInPeriod.length;
+            document.getElementById("kpiTotal").textContent = periodOrders.length;
+
+            // Table filters
+            const filtered = periodOrders.filter((o) => {
+                if (status === "paid" && !o.paid) return false;
+                if (status === "pending" && o.paid) return false;
+                if (occasion !== "all" && o.occasion !== occasion) return false;
+                if (style !== "all" && o.style !== style) return false;
+                if (search) {
+                    const hay = [o.client_name, o.customer_email, o.customer_phone, o.session_id, o.occasion, o.style].join(" ").toLowerCase();
+                    if (!hay.includes(search)) return false;
+                }
+                return true;
+            });
+
+            const tbody = document.getElementById("ordersTableBody");
+            const emptyState = document.getElementById("emptyState");
+
+            if (!filtered.length) {
+                tbody.innerHTML = "";
+                emptyState.hidden = false;
+                return;
+            }
+            emptyState.hidden = true;
+
+            tbody.innerHTML = filtered.map((o) => {
+                const d = getOrderDate(o);
+                const dateStr = isNaN(d.getTime()) ? "—" : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
+                const isPaid = Boolean(o.paid);
+                const amount = Number(o.amount_gbp || o.amount || 2.99).toFixed(2);
+                return `
+                    <tr>
+                        <td>${dateStr}</td>
+                        <td>
+                            <strong>${escapeHtml(o.client_name || "Customer")}</strong>
+                            <span class="customer-sub">${escapeHtml(o.customer_email || o.customer_phone || "No contact")}</span>
+                        </td>
+                        <td>
+                            <strong>${escapeHtml(o.occasion || "—")}</strong>
+                            <span class="customer-sub">${escapeHtml(o.style || "—")}</span>
+                        </td>
+                        <td>
+                            <span class="status-badge ${isPaid ? "status-paid" : "status-pending"}">
+                                <i class="fa-solid ${isPaid ? "fa-check" : "fa-clock"}"></i>
+                                ${isPaid ? "Paid" : "Pending"}
+                            </span>
+                        </td>
+                        <td><strong>£${amount}</strong></td>
+                        <td>
+                            <button type="button" class="btn" onclick='openDetail(${JSON.stringify(o.session_id)})'>
+                                <i class="fa-solid fa-eye"></i> View
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join("");
+        }
+
+        window.openDetail = function (sessionId) {
+            const o = allOrders.find(x => x.session_id === sessionId);
+            if (!o) return;
+            document.getElementById("modalTitle").textContent = o.client_name ? `Order — ${o.client_name}` : "Order Details";
+            document.getElementById("modalMeta").innerHTML = `
+                <div class="detail-item"><strong>Session ID</strong>${escapeHtml(o.session_id)}</div>
+                <div class="detail-item"><strong>Status</strong>${o.paid ? "Paid (" + escapeHtml(o.payment_id || "Approved") + ")" : "Pending"}</div>
+                <div class="detail-item"><strong>Email</strong>${escapeHtml(o.customer_email || "—")}</div>
+                <div class="detail-item"><strong>Phone</strong>${escapeHtml(o.customer_phone || "—")}</div>
+                <div class="detail-item"><strong>Occasion</strong>${escapeHtml(o.occasion || "—")}</div>
+                <div class="detail-item"><strong>Style &amp; Voice</strong>${escapeHtml(o.style || "—")} (${escapeHtml(o.voice_gender || "—")})</div>
+            `;
+            const audioBox = document.getElementById("modalAudioBox");
+            const a1 = document.getElementById("modalAudio1");
+            const a2 = document.getElementById("modalAudio2");
+            if (o.download_url_1 || o.preview_url_1) {
+                audioBox.hidden = false;
+                a1.src = o.download_url_1 || o.preview_url_1 || "";
+                a2.src = o.download_url_2 || o.preview_url_2 || "";
+            } else {
+                audioBox.hidden = true;
+                a1.src = "";
+                a2.src = "";
+            }
+            document.getElementById("modalLyrics").textContent = o.lyrics || "No lyrics recorded.";
+            document.getElementById("detailModal").hidden = false;
+        };
+
+        document.getElementById("modalClose").addEventListener("click", () => {
+            document.getElementById("detailModal").hidden = true;
+            document.getElementById("modalAudio1").pause();
+            document.getElementById("modalAudio2").pause();
+        });
+
+        document.querySelectorAll(".period-pill").forEach((pill) => {
+            pill.addEventListener("click", () => {
+                document.querySelectorAll(".period-pill").forEach(p => p.classList.remove("is-active"));
+                pill.classList.add("is-active");
+                activePeriod = pill.dataset.period;
+                document.getElementById("customDatesBox").hidden = activePeriod !== "custom";
+                renderDashboard();
+            });
+        });
+
+        ["filterSearch", "filterStatus", "filterOccasion", "filterStyle", "dateFrom", "dateTo"].forEach((id) => {
+            document.getElementById(id).addEventListener("input", renderDashboard);
+            document.getElementById(id).addEventListener("change", renderDashboard);
+        });
+
+        if (getToken()) {
+            initDashboard(getToken());
+        }
+    </script>
+</body>
+</html>
