@@ -423,11 +423,33 @@ body.stepper-body {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 16px;
-    margin-top: 36px;
-    padding-top: 24px;
+    gap: 10px;
+    margin-top: 28px;
+    padding-top: 20px;
     border-top: 1px solid var(--border-color);
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+}
+
+.step-actions-footer .btn-step-secondary {
+    padding: 12px 16px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+}
+
+.step-actions-footer .btn-step-primary {
+    padding: 13px 20px;
+    font-size: 0.88rem;
+    white-space: nowrap;
+    flex: 1;
+    justify-content: center;
+}
+
+@media (min-width: 650px) {
+    .step-actions-footer .btn-step-primary {
+        flex: 0 0 auto;
+        padding: 14px 28px;
+        font-size: 0.95rem;
+    }
 }
 
 .btn-step-primary {
