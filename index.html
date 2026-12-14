@@ -76,20 +76,59 @@
         body.no-scroll-home main {
             flex: 1;
             display: flex;
+            width: 100%;
             min-height: 0;
             overflow: hidden;
         }
         body.no-scroll-home .emotional-hero {
             flex: 1;
+            width: 100%;
             display: flex;
-            align-items: center;
-            padding-top: 10px !important;
-            padding-bottom: 10px !important;
+            align-items: stretch;
+            padding: 0 !important;
             min-height: 0;
         }
         body.no-scroll-home .emotional-hero-container {
+            width: 100% !important;
+            max-width: 100% !important;
             height: 100%;
+            display: flex;
             align-items: center;
+            padding-top: 0 !important;
+            padding-bottom: 0 !important;
+        }
+        @media (min-width: 900px) {
+            body.no-scroll-home .hero-content-column {
+                padding-top: 12px !important;
+                padding-bottom: 12px !important;
+                max-height: 100%;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+            }
+            body.no-scroll-home .hero-editorial-title {
+                font-size: clamp(2.1rem, 3.6vw, 3.3rem) !important;
+                line-height: 1.04 !important;
+                margin-bottom: 10px !important;
+            }
+            body.no-scroll-home .hero-editorial-desc {
+                margin-bottom: 14px !important;
+                font-size: 0.95rem !important;
+            }
+            body.no-scroll-home .hero-pricing-box {
+                margin-bottom: 12px !important;
+                padding: 14px 20px !important;
+            }
+            body.no-scroll-home .hero-perks-row {
+                margin-bottom: 12px !important;
+            }
+            body.no-scroll-home .hero-reassurance-row {
+                margin-bottom: 14px !important;
+            }
+            body.no-scroll-home .hero-couple-visual {
+                height: 100% !important;
+                max-height: calc(100dvh - 70px) !important;
+            }
         }
         @media (max-width: 899px) {
             html, body.no-scroll-home {
