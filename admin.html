@@ -453,10 +453,12 @@
                 <div>
                     <strong style="font-size: 0.78rem; color: var(--muted);">Version 1</strong>
                     <audio controls id="modalAudio1"></audio>
+                    <a id="modalDl1" href="#" target="_blank" download class="btn" style="margin-top:8px; width:100%; justify-content:center;" hidden><i class="fa-solid fa-download"></i> Download Version 1</a>
                 </div>
                 <div>
                     <strong style="font-size: 0.78rem; color: var(--muted);">Version 2</strong>
                     <audio controls id="modalAudio2"></audio>
+                    <a id="modalDl2" href="#" target="_blank" download class="btn" style="margin-top:8px; width:100%; justify-content:center;" hidden><i class="fa-solid fa-download"></i> Download Version 2</a>
                 </div>
             </div>
             <div style="margin-top: 16px;">
@@ -643,6 +645,8 @@
                             <button type="button" class="btn" onclick='openDetail(${JSON.stringify(o.session_id)})'>
                                 <i class="fa-solid fa-eye"></i> View
                             </button>
+                            ${o.download_url_1 ? `<a href="${escapeHtml(o.download_url_1)}" target="_blank" download class="btn" title="Download Version 1"><i class="fa-solid fa-download"></i> V1</a>` : ""}
+                            ${o.download_url_2 ? `<a href="${escapeHtml(o.download_url_2)}" target="_blank" download class="btn" title="Download Version 2"><i class="fa-solid fa-download"></i> V2</a>` : ""}
                         </td>
                     </tr>
                 `;
@@ -664,14 +668,22 @@
             const audioBox = document.getElementById("modalAudioBox");
             const a1 = document.getElementById("modalAudio1");
             const a2 = document.getElementById("modalAudio2");
+            const dl1 = document.getElementById("modalDl1");
+            const dl2 = document.getElementById("modalDl2");
             if (o.download_url_1 || o.preview_url_1) {
+                const u1 = o.download_url_1 || o.preview_url_1 || "";
+                const u2 = o.download_url_2 || o.preview_url_2 || "";
                 audioBox.hidden = false;
-                a1.src = o.download_url_1 || o.preview_url_1 || "";
-                a2.src = o.download_url_2 || o.preview_url_2 || "";
+                a1.src = u1;
+                a2.src = u2;
+                dl1.href = u1; dl1.hidden = !u1;
+                dl2.href = u2; dl2.hidden = !u2;
             } else {
                 audioBox.hidden = true;
                 a1.src = "";
                 a2.src = "";
+                dl1.hidden = true;
+                dl2.hidden = true;
             }
             document.getElementById("modalLyrics").textContent = o.lyrics || "No lyrics recorded.";
             document.getElementById("detailModal").hidden = false;
