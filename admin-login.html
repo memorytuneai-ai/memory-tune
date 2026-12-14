@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Login | Memory Tune</title>
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="icon" type="image/jpeg" href="memory-tune-tab-logo.jpeg?v=20260515-tablogo">
+    <meta name="theme-color" content="#121212">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background: #0f0f10;
+            color: #f4f4f5;
+            font-family: 'Manrope', sans-serif;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        .admin-header {
+            background: rgba(24, 24, 27, 0.95);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding: 0 20px;
+            height: 64px;
+            display: flex;
+            align-items: center;
+        }
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-decoration: none;
+            color: #fff;
+        }
+        .brand img { width: 32px; height: 32px; border-radius: 6px; object-fit: contain; }
+        .brand-text { font-weight: 800; letter-spacing: 0.1em; font-size: 0.95rem; }
+        .brand-badge {
+            font-size: 0.68rem;
+            background: rgba(224, 159, 103, 0.18);
+            color: #e09f67;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-weight: 700;
+        }
+        .login-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .login-card {
+            background: #18181b;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 16px;
+            padding: 36px;
+            width: 100%;
+            max-width: 400px;
+            text-align: center;
+        }
+        .login-card h1 {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 2rem;
+            margin-bottom: 8px;
+        }
+        .login-card p { color: #a1a1aa; font-size: 0.85rem; margin-bottom: 20px; }
+        .login-card input {
+            width: 100%;
+            padding: 12px 14px;
+            background: #0f0f10;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #fff;
+            margin-bottom: 14px;
+            font-size: 0.92rem;
+            outline: none;
+        }
+        .login-card input:focus { border-color: #e09f67; }
+        .login-error { color: #f87171; font-size: 0.82rem; margin-bottom: 12px; }
+        .btn-login {
+            width: 100%;
+            padding: 12px;
+            border-radius: 8px;
+            border: none;
+            background: linear-gradient(135deg, #d88d4a, #a65f26);
+            color: #fff;
+            font-weight: 700;
+            font-size: 0.92rem;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-login:hover { opacity: 0.92; }
+    </style>
+</head>
+
+<body>
+    <header class="admin-header">
+        <a href="/" class="brand">
+            <img src="logo.png?v=memorytune-20260510" alt="Memory Tune" onerror="this.style.display='none'">
+            <span class="brand-text">MEMORY TUNE</span>
+            <span class="brand-badge">ADMIN</span>
+        </a>
+    </header>
+
+    <div class="login-wrap">
+        <form class="login-card" id="loginForm">
+            <h1>Admin Access</h1>
+            <p>Enter your <code>ADMIN_SECRET</code> token to access the dashboard.</p>
+            <input type="password" id="adminSecretInput" placeholder="Admin Secret Token" required autofocus>
+            <div class="login-error" id="loginError" hidden></div>
+            <button type="submit" class="btn-login" id="btnSubmit">
+                <i class="fa-solid fa-lock-open"></i> Unlock Dashboard
+            </button>
+        </form>
+    </div>
+
+    <script>
+        const TOKEN_KEY = "mt_admin_secret";
+        const form = document.getElementById("loginForm");
+        const input = document.getElementById("adminSecretInput");
+        const errorEl = document.getElementById("loginError");
+        const btn = document.getElementById("btnSubmit");
+
+        if (sessionStorage.getItem(TOKEN_KEY)) {
+            window.location.href = "/admin";
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            errorEl.hidden = true;
+            const token = input.value.trim();
+            if (!token) return;
+
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Checking...';
+
+            try {
+                const res = await fetch("/api/admin/orders-report", {
+                    headers: { "Authorization": `Bearer ${token}` }
+                });
+                if (!res.ok) throw new Error("Invalid Admin Secret.");
+                sessionStorage.setItem(TOKEN_KEY, token);
+                window.location.href = "/admin";
+            } catch (err) {
+                errorEl.textContent = err.message;
+                errorEl.hidden = false;
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-lock-open"></i> Unlock Dashboard';
+            }
+        });
+    </script>
+</body>
+</html>

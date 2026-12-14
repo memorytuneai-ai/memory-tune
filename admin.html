@@ -362,21 +362,8 @@
         </div>
     </header>
 
-    <!-- Login View -->
-    <div class="login-wrap" id="loginView">
-        <form class="login-card" id="loginForm">
-            <h1>Admin Access</h1>
-            <p>Enter your <code>ADMIN_SECRET</code> token to view orders, revenue, and analytics.</p>
-            <input type="password" id="adminSecretInput" placeholder="Admin Secret Token" required>
-            <div class="login-error" id="loginError" hidden></div>
-            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 12px;">
-                <i class="fa-solid fa-lock-open"></i> Unlock Dashboard
-            </button>
-        </form>
-    </div>
-
     <!-- Dashboard View -->
-    <main class="container dashboard-main" id="dashboardView" hidden>
+    <main class="container dashboard-main" id="dashboardView">
         <!-- Period Selector -->
         <div class="period-bar">
             <div class="period-pills">
@@ -484,15 +471,9 @@
         let allOrders = [];
         let activePeriod = "today";
 
-        const loginView = document.getElementById("loginView");
-        const dashboardView = document.getElementById("dashboardView");
         const headerActions = document.getElementById("headerActions");
-        const loginForm = document.getElementById("loginForm");
-        const adminSecretInput = document.getElementById("adminSecretInput");
-        const loginError = document.getElementById("loginError");
 
         function getToken() { return sessionStorage.getItem(TOKEN_KEY) || ""; }
-        function setToken(t) { sessionStorage.setItem(TOKEN_KEY, t); }
         function clearToken() { sessionStorage.removeItem(TOKEN_KEY); }
 
         function escapeHtml(str) {
@@ -516,33 +497,24 @@
         }
 
         async function initDashboard(token) {
+            if (!token) {
+                window.location.href = "/admin-login";
+                return;
+            }
             try {
                 allOrders = await fetchOrders(token);
-                setToken(token);
-                loginView.hidden = true;
-                dashboardView.hidden = false;
                 headerActions.hidden = false;
                 populateDynamicFilters();
                 renderDashboard();
             } catch (err) {
                 clearToken();
-                loginView.hidden = false;
-                dashboardView.hidden = true;
-                headerActions.hidden = true;
-                loginError.textContent = err.message;
-                loginError.hidden = false;
+                window.location.href = "/admin-login";
             }
         }
 
-        loginForm.addEventListener("submit", (e) => {
-            e.preventDefault();
-            loginError.hidden = true;
-            initDashboard(adminSecretInput.value.trim());
-        });
-
         document.getElementById("btnLogout").addEventListener("click", () => {
             clearToken();
-            location.reload();
+            window.location.href = "/admin-login";
         });
 
         document.getElementById("btnRefresh").addEventListener("click", () => {
@@ -726,9 +698,7 @@
             document.getElementById(id).addEventListener("change", renderDashboard);
         });
 
-        if (getToken()) {
-            initDashboard(getToken());
-        }
+        initDashboard(getToken());
     </script>
 </body>
 </html>
