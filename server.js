@@ -1831,7 +1831,17 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
 
         const baseUrl = getBaseUrl(req);
         const callbackUrl = KIE_SUNO_CALLBACK_URL || (baseUrl + "/api/kie/suno/callback");
-        const baseStyle = musicStyle || "Cinematic Pop";
+        const KIE_STYLE_PROMPTS = {
+            "Modern emotional pop": "Romantic contemporary pop, emotional and heartfelt atmosphere, warm melodic piano, soft acoustic guitar, lush synthesizers, gentle percussion and cinematic string arrangements. Expressive lead vocals with intimate verses and powerful, soaring choruses. Beautiful melodies, polished modern production, emotional dynamics and a memorable romantic sound.",
+            "UK pop ballad": "Modern British pop ballad with elegant melodies, emotional storytelling and sophisticated production. Piano-led arrangement, atmospheric synthesizers, subtle electronic percussion, warm bass and cinematic strings. Soulful expressive vocals, intimate verses building into a powerful emotional chorus. Contemporary UK radio sound, polished and uplifting.",
+            "Acoustic folk": "Contemporary acoustic folk with organic instrumentation and warm natural textures. Fingerpicked acoustic guitars, gentle strumming, subtle piano, light percussion and delicate strings. Intimate, sincere vocals with expressive storytelling and natural harmonies. Organic dynamics, emotional melodies and authentic live-session production.",
+            "Indie pop": "Modern indie pop with dreamy atmospheric textures, catchy melodies and distinctive alternative character. Layered electric guitars, warm synthesizers, groovy bass, tight drums and subtle electronic elements. Expressive contemporary vocals, intimate verses and an infectious melodic chorus. Creative arrangements, spacious textures and polished indie production.",
+            "R&B": "Contemporary R&B and soul with deep grooves, rich harmonies and emotional vocal expression. Smooth electric piano, warm bass, tight rhythmic drums, subtle guitar, atmospheric keys and tasteful backing vocals. Soulful lead performance with melodic runs and dynamic phrasing. Sophisticated groove, warm analog-inspired textures and polished production.",
+            "Piano cinematic": "Emotional piano-driven ballad featuring expressive lead vocals and beautiful melodic storytelling. Intimate solo piano opening, gradually building with cinematic strings, soft percussion, warm bass and atmospheric layers. Delicate verses leading into powerful, soaring choruses. Dynamic emotional progression, rich vocal performance and elegant cinematic production.",
+            "Rock": "Melodic soft rock with warm electric guitars, acoustic guitar layers, organic live drums, rich bass and subtle keyboard textures. Strong expressive vocals, memorable melodies and anthemic choruses. Smooth guitar fills, tasteful instrumental passages and dynamic arrangements. Professional studio production with a warm, powerful and timeless rock sound.",
+            "Lo-fi emotional": "Chill lo-fi with a relaxed laid-back atmosphere, mellow electric piano, jazzy chords, soft sampled textures, warm bass and dusty laid-back drum beats. Subtle vinyl crackle, gentle ambient layers and smooth melodic elements. Intimate soft vocals, minimal arrangements and dreamy nostalgic moods. Warm analog-inspired production with a cozy, relaxing sound."
+        };
+        const baseStyle = KIE_STYLE_PROMPTS[musicStyle] || musicStyle || "Cinematic Pop";
         const voiceDirectives = buildSunoVoiceDirectives(makeInstrumental ? "" : voiceGender, baseStyle);
         const style = voiceDirectives.style || baseStyle;
         const sanitizedLyrics = normalizeBracketSectionHeadings(lyrics, occasion);
