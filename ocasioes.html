@@ -42,21 +42,33 @@
     <style>
         .occasions-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-            gap: 18px;
-            margin-top: 24px;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-top: 20px;
+        }
+        @media (min-width: 768px) {
+            .occasions-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 16px;
+            }
         }
         .occasion-option-card {
             background: #202020;
             border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 16px;
-            padding: 22px;
+            border-radius: 14px;
+            padding: 14px;
             text-decoration: none;
             color: inherit;
             display: flex;
             flex-direction: column;
-            gap: 8px;
+            gap: 6px;
             transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        @media (min-width: 768px) {
+            .occasion-option-card {
+                padding: 20px;
+                border-radius: 16px;
+            }
         }
         .occasion-option-card:hover {
             transform: translateY(-4px);
@@ -64,39 +76,52 @@
             box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
         }
         .occasion-option-card.is-special {
+            grid-column: 1 / -1;
             background: linear-gradient(145deg, rgba(42, 30, 24, 0.9), rgba(24, 20, 19, 0.95));
             border-color: rgba(224, 159, 103, 0.4);
         }
         .occ-badge {
             align-self: flex-start;
-            font-size: 0.72rem;
+            font-size: 0.65rem;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.06em;
-            padding: 3px 10px;
-            border-radius: 12px;
+            letter-spacing: 0.05em;
+            padding: 2px 8px;
+            border-radius: 10px;
             background: rgba(184, 115, 51, 0.18);
             color: #e09f67;
         }
         .occasion-option-card h3 {
             font-family: var(--font-heading);
-            font-size: 1.45rem;
+            font-size: 1.15rem;
+            line-height: 1.15;
             color: #fff;
-            margin-top: 4px;
+            margin-top: 2px;
+        }
+        @media (min-width: 768px) {
+            .occasion-option-card h3 {
+                font-size: 1.4rem;
+            }
         }
         .occasion-option-card p {
-            font-size: 0.85rem;
+            font-size: 0.76rem;
+            line-height: 1.4;
             color: #a0a0a0;
             flex: 1;
         }
+        @media (min-width: 768px) {
+            .occasion-option-card p {
+                font-size: 0.85rem;
+            }
+        }
         .occ-cta {
-            margin-top: 10px;
-            font-size: 0.85rem;
+            margin-top: 6px;
+            font-size: 0.78rem;
             font-weight: 700;
             color: #e09f67;
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
         }
     </style>
 </head>
