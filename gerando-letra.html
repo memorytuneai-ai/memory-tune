@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Composing Your Lyrics | Memory Tune</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="questionario.css?v=20261214-v2">
+    <link rel="icon" type="image/jpeg" href="memory-tune-tab-logo.jpeg?v=20260515-tablogo">
+    <meta name="theme-color" content="#121212">
+
+    <!-- Meta Pixel Code -->
+    <script>
+        !function (f, b, e, v, n, t, s) {
+            if (f.fbq) return; n = f.fbq = function () {
+                n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+            };
+            if (!f._fbq) f._fbq = n;
+            n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [];
+            t = b.createElement(e); t.async = !0; t.src = v;
+            s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+        }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1734777067986344');
+        fbq('track', 'PageView');
+    </script>
+    <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1734777067986344&ev=PageView&noscript=1" /></noscript>
+
+    <!-- Google Analytics (GA4) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3GKYBLVHQP"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-3GKYBLVHQP');
+    </script>
+</head>
+
+<body class="stepper-body">
+    <header class="studio-header">
+        <div class="container studio-topbar">
+            <a href="/" class="brand-link">
+                <img src="logo.png?v=memorytune-20260510" alt="Memory Tune" class="brand-logo" onerror="this.style.display='none'">
+                <div class="brand-title-block">
+                    <span class="brand-main-text">MEMORY TUNE</span>
+                    <span class="brand-sub-text">SONG STUDIO</span>
+                </div>
+            </a>
+        </div>
+    </header>
+
+    <main class="container studio-main" style="display:flex; align-items:center; justify-content:center;">
+        <div class="step-card" style="width:100%; max-width:600px; text-align:center; padding: 56px 32px;">
+            <div class="music-notes-pulse">
+                <i class="fa-solid fa-music note-1"></i>
+                <i class="fa-solid fa-heart note-2"></i>
+                <i class="fa-solid fa-compact-disc note-3"></i>
+            </div>
+            <h1 class="loading-headline" id="loadingMsg">Writing your personalised lyrics...</h1>
+            <p class="loading-subline">Our AI songwriter is weaving your names, memories and feelings into heartfelt verses.</p>
+            <div class="loading-progress-bar" style="margin: 24px auto; max-width: 380px;">
+                <div class="loading-bar-fill"></div>
+            </div>
+            <div id="errorBox" hidden style="margin-top: 24px;">
+                <p id="errorText" style="color: #f28b82; margin-bottom: 16px; font-size: 0.92rem;"></p>
+                <button type="button" id="retryBtn" class="btn-step-primary">
+                    <i class="fa-solid fa-arrows-rotate"></i> Try Again
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script src="funnel-state.js?v=20261214"></script>
+    <script>
+        const state = window.loadFunnelState();
+        const loadingMsg = document.getElementById("loadingMsg");
+        const errorBox = document.getElementById("errorBox");
+        const errorText = document.getElementById("errorText");
+        const retryBtn = document.getElementById("retryBtn");
+
+        const messages = [
+            "Reading your memories carefully...",
+            "Finding the right rhythm and rhyme...",
+            "Weaving your names into the chorus...",
+            "Shaping the emotional bridge...",
+            "Polishing every verse..."
+        ];
+        let msgIdx = 0;
+        const msgTimer = setInterval(() => {
+            msgIdx = (msgIdx + 1) % messages.length;
+            loadingMsg.textContent = messages[msgIdx];
+        }, 2500);
+
+        function assignBlocksToState(blocks) {
+            state.lyricsBlocks = { verse1: "", chorus: "", verse2: "", bridge: "", final: "" };
+            blocks.forEach((b) => {
+                const h = (b.heading || "").toLowerCase();
+                if (h.includes("verse 1") || h.includes("verso 1") || h.includes("intro")) {
+                    state.lyricsBlocks.verse1 = (state.lyricsBlocks.verse1 ? state.lyricsBlocks.verse1 + "\n\n" : "") + b.text;
+                } else if (h.includes("chorus") || h.includes("refrão") || h.includes("refrao")) {
+                    if (!state.lyricsBlocks.chorus) state.lyricsBlocks.chorus = b.text;
+                    else if (!state.lyricsBlocks.final) state.lyricsBlocks.final = b.text;
+                } else if (h.includes("verse 2") || h.includes("verso 2")) {
+                    state.lyricsBlocks.verse2 = b.text;
+                } else if (h.includes("bridge") || h.includes("ponte")) {
+                    state.lyricsBlocks.bridge = b.text;
+                } else if (h.includes("final") || h.includes("outro")) {
+                    state.lyricsBlocks.final = b.text;
+                } else {
+                    if (!state.lyricsBlocks.verse1) state.lyricsBlocks.verse1 = b.text;
+                    else if (!state.lyricsBlocks.verse2) state.lyricsBlocks.verse2 = b.text;
+                    else state.lyricsBlocks.final = b.text;
+                }
+            });
+        }
+
+        async function runGeneration() {
+            errorBox.hidden = true;
+            try {
+                const occConfig = window.MT_OCCASIONS[state.occasion] || window.MT_OCCASIONS["romantic-song"];
+                const response = await fetch(window.location.origin + "/api/generate-lyrics", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        occasionLabel: occConfig.label,
+                        style: state.style || "Modern emotional pop",
+                        fields: state.fields || {}
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok || (!data.blocks?.length && !data.text)) {
+                    throw new Error(data.error || "Could not generate lyrics right now.");
+                }
+
+                if (data.blocks && data.blocks.length > 0) {
+                    assignBlocksToState(data.blocks);
+                } else {
+                    const paragraphs = data.text.split(/\n\s*\n/).filter(p => p.trim());
+                    state.lyricsBlocks = {
+                        verse1: paragraphs[0] || data.text,
+                        chorus: paragraphs[1] || "",
+                        verse2: paragraphs[2] || "",
+                        bridge: paragraphs[3] || "",
+                        final: paragraphs[4] || ""
+                    };
+                }
+
+                window.saveFunnelState(state);
+                window.trackPixel("Lead", { content_name: occConfig.label, value: 1, currency: "GBP" });
+                window.trackGa("generate_lyrics", { occasion: state.occasion });
+                clearInterval(msgTimer);
+                window.location.href = "/revisar-letra";
+            } catch (err) {
+                errorText.textContent = err.message;
+                errorBox.hidden = false;
+            }
+        }
+
+        retryBtn.addEventListener("click", runGeneration);
+        runGeneration();
+    </script>
+</body>
+</html>

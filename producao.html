@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Song Previews | Memory Tune</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="questionario.css?v=20261214-v2">
+    <link rel="icon" type="image/jpeg" href="memory-tune-tab-logo.jpeg?v=20260515-tablogo">
+    <meta name="theme-color" content="#121212">
+
+    <!-- Meta Pixel Code -->
+    <script>
+        !function (f, b, e, v, n, t, s) {
+            if (f.fbq) return; n = f.fbq = function () {
+                n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+            };
+            if (!f._fbq) f._fbq = n;
+            n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [];
+            t = b.createElement(e); t.async = !0; t.src = v;
+            s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+        }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1734777067986344');
+        fbq('track', 'PageView');
+    </script>
+    <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1734777067986344&ev=PageView&noscript=1" /></noscript>
+
+    <!-- Google Analytics (GA4) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3GKYBLVHQP"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-3GKYBLVHQP');
+    </script>
+</head>
+
+<body class="stepper-body">
+    <header class="studio-header">
+        <div class="container studio-topbar">
+            <a href="/" class="brand-link">
+                <img src="logo.png?v=memorytune-20260510" alt="Memory Tune" class="brand-logo" onerror="this.style.display='none'">
+                <div class="brand-title-block">
+                    <span class="brand-main-text">MEMORY TUNE</span>
+                    <span class="brand-sub-text">SONG STUDIO</span>
+                </div>
+            </a>
+            <div class="topbar-actions">
+                <a href="/my-songs" class="my-songs-pill"><i class="fa-solid fa-music"></i> My songs</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container studio-main">
+        <div class="step-card">
+            <div class="step-header-box">
+                <span class="step-pill">Studio Production &bull; 1-Minute Previews</span>
+                <h1 class="step-main-title">Your personalised songs</h1>
+                <p class="step-desc">Listen to your 1-minute previews below as soon as each version finishes rendering.</p>
+            </div>
+
+            <div class="production-status-box">
+                <div class="production-text-wrap">
+                    <strong id="productionStatusText">Rendering your 2 unique versions in the studio...</strong>
+                    <span id="productionEtaText">Estimated time: ~2 minutes</span>
+                </div>
+                <div class="studio-meter-bar">
+                    <div class="studio-meter-fill" id="studioMeterFill" style="width: 30%;"></div>
+                </div>
+            </div>
+
+            <div class="dual-players-grid">
+                <div class="spotify-track-card" id="playerCard1">
+                    <div class="album-art-wrap">
+                        <img src="couple-bg.jpg" alt="Album Cover Version 1" class="album-art-img">
+                        <div class="album-version-badge">Version 1</div>
+                        <button type="button" class="play-btn-circle" id="playBtn1" disabled aria-label="Play Track 1">
+                            <i class="fa-solid fa-play"></i>
+                        </button>
+                    </div>
+                    <div class="track-info">
+                        <h3 class="track-title">Personal Song — Version 1</h3>
+                        <span class="track-artist">Memory Tune Studio &bull; 1:00 Preview</span>
+                        <div class="track-custom-progress">
+                            <span class="time-current" id="timeCurrent1">0:00</span>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" id="progressFill1"></div>
+                            </div>
+                            <span class="time-duration">1:00</span>
+                        </div>
+                        <audio id="audioEl1" preload="none" controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;"></audio>
+                        <div class="track-preview-notice" id="previewNotice1" hidden>
+                            <span><i class="fa-solid fa-lock"></i> 1-minute preview ended. Unlock full HD Master below.</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="spotify-track-card" id="playerCard2">
+                    <div class="album-art-wrap">
+                        <img src="couple-sunset.jpg" alt="Album Cover Version 2" class="album-art-img">
+                        <div class="album-version-badge">Version 2</div>
+                        <button type="button" class="play-btn-circle" id="playBtn2" disabled aria-label="Play Track 2">
+                            <i class="fa-solid fa-play"></i>
+                        </button>
+                    </div>
+                    <div class="track-info">
+                        <h3 class="track-title">Personal Song — Version 2</h3>
+                        <span class="track-artist">Memory Tune Studio &bull; 1:00 Preview</span>
+                        <div class="track-custom-progress">
+                            <span class="time-current" id="timeCurrent2">0:00</span>
+                            <div class="progress-bar-bg">
+                                <div class="progress-bar-fill" id="progressFill2"></div>
+                            </div>
+                            <span class="time-duration">1:00</span>
+                        </div>
+                        <audio id="audioEl2" preload="none" controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;"></audio>
+                        <div class="track-preview-notice" id="previewNotice2" hidden>
+                            <span><i class="fa-solid fa-lock"></i> 1-minute preview ended. Unlock full HD Master below.</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Unlock Offer Card (£2.99) -->
+            <div class="master-checkout-box" id="unlockBox" style="margin-top: 28px;">
+                <span class="offer-badge-pill">LIMITED TIME PROMO</span>
+                <div class="pricing-display-group">
+                    <span class="price-old">£14.99</span>
+                    <span class="price-main">£2.99</span>
+                </div>
+                <span class="price-subtext">Single payment &bull; Immediate unlock of both full HD Master tracks &amp; Lyrics PDF</span>
+
+                <button type="button" class="btn-checkout-stripe" id="btnStripeCheckout" disabled>
+                    <i class="fa-solid fa-lock"></i>
+                    <span>Unlock Both Full Songs (£2.99)</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+
+                <div class="checkout-guarantees">
+                    <span><i class="fa-solid fa-shield-halved"></i> 256-bit Encrypted Checkout &bull; Powered by Stripe</span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script src="funnel-state.js?v=20261214"></script>
+    <script>
+        const state = window.loadFunnelState();
+        const API_BASE = window.location.origin;
+        const PREVIEW_LIMIT_SECONDS = 60; // 1-minute preview
+
+        const productionStatusText = document.getElementById("productionStatusText");
+        const studioMeterFill = document.getElementById("studioMeterFill");
+        const btnStripeCheckout = document.getElementById("btnStripeCheckout");
+
+        function setupPlayer(versionNum, audioUrl) {
+            const audioEl = document.getElementById("audioEl" + versionNum);
+            const playBtn = document.getElementById("playBtn" + versionNum);
+            const playerCard = document.getElementById("playerCard" + versionNum);
+            const progressFill = document.getElementById("progressFill" + versionNum);
+            const timeCurrent = document.getElementById("timeCurrent" + versionNum);
+            const previewNotice = document.getElementById("previewNotice" + versionNum);
+
+            audioEl.src = audioUrl;
+            playBtn.disabled = false;
+            playerCard.classList.add("is-ready");
+
+            playBtn.onclick = () => {
+                const otherNum = versionNum === 1 ? 2 : 1;
+                const otherAudio = document.getElementById("audioEl" + otherNum);
+                const otherBtn = document.getElementById("playBtn" + otherNum);
+                otherAudio.pause();
+                otherBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+
+                if (audioEl.paused) {
+                    audioEl.play().catch(() => {});
+                    playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
+                } else {
+                    audioEl.pause();
+                    playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                }
+            };
+
+            audioEl.ontimeupdate = () => {
+                const cur = audioEl.currentTime;
+                const pct = Math.min(100, (cur / PREVIEW_LIMIT_SECONDS) * 100);
+                progressFill.style.width = `${pct}%`;
+
+                const mins = Math.floor(cur / 60);
+                const secs = Math.floor(cur % 60).toString().padStart(2, "0");
+                timeCurrent.textContent = `${mins}:${secs}`;
+
+                if (cur >= PREVIEW_LIMIT_SECONDS) {
+                    audioEl.pause();
+                    playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                    previewNotice.hidden = false;
+                }
+            };
+
+            audioEl.onended = () => {
+                playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+            };
+        }
+
+        if (state.audioUrl1 && state.audioUrl2) {
+            setupPlayer(1, state.audioUrl1);
+            setupPlayer(2, state.audioUrl2);
+            productionStatusText.textContent = "Both versions are ready! Listen to your 1-minute previews.";
+            studioMeterFill.style.width = "100%";
+            btnStripeCheckout.disabled = false;
+        } else if (state.conversionId1 || state.conversionId2) {
+            let done1 = Boolean(state.audioUrl1);
+            let done2 = Boolean(state.audioUrl2);
+            if (done1) setupPlayer(1, state.audioUrl1);
+            if (done2) setupPlayer(2, state.audioUrl2);
+
+            const poll = setInterval(async () => {
+                try {
+                    if (!done1 && state.conversionId1) {
+                        const r1 = await fetch(`${API_BASE}/api/music/status?conversion_id=${encodeURIComponent(state.conversionId1)}&session_id=${encodeURIComponent(state.sessionId)}`);
+                        const d1 = await r1.json();
+                        if (d1.audio_url && d1.status === "COMPLETED") {
+                            done1 = true;
+                            state.audioUrl1 = d1.audio_url;
+                            window.saveFunnelState(state);
+                            setupPlayer(1, d1.audio_url);
+                            productionStatusText.textContent = "Version 1 ready! Version 2 finishing in background...";
+                            studioMeterFill.style.width = "75%";
+                            btnStripeCheckout.disabled = false;
+                            window.trackPixel("MusicGenerated");
+                        }
+                    }
+                    if (!done2 && state.conversionId2) {
+                        const r2 = await fetch(`${API_BASE}/api/music/status?conversion_id=${encodeURIComponent(state.conversionId2)}&session_id=${encodeURIComponent(state.sessionId)}`);
+                        const d2 = await r2.json();
+                        if (d2.audio_url && d2.status === "COMPLETED") {
+                            done2 = true;
+                            state.audioUrl2 = d2.audio_url;
+                            window.saveFunnelState(state);
+                            setupPlayer(2, d2.audio_url);
+                        }
+                    }
+                    if (done1 && done2) {
+                        clearInterval(poll);
+                        productionStatusText.textContent = "Both versions are ready! Listen to your 1-minute previews.";
+                        studioMeterFill.style.width = "100%";
+                        btnStripeCheckout.disabled = false;
+                    }
+                } catch (e) {}
+            }, 4500);
+        }
+
+        btnStripeCheckout.addEventListener("click", async () => {
+            btnStripeCheckout.disabled = true;
+            btnStripeCheckout.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing secure checkout...';
+            window.trackPixel("InitiateCheckout", {
+                content_name: "Personalised Song Master HD",
+                value: 2.99,
+                currency: "GBP",
+                num_items: 1
+            });
+            window.trackGa("begin_checkout", { value: 2.99, currency: "GBP" });
+
+            try {
+                const res = await fetch(`${API_BASE}/api/payment/stripe/create`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        session_id: state.sessionId,
+                        client_name: state.fields?.clientName || "Customer",
+                        customer_phone: state.customerPhone,
+                        customer_email: state.customerEmail,
+                        traffic_source: "funnel_v3"
+                    })
+                });
+                const data = await res.json();
+                if (!res.ok || !data.checkout_url) {
+                    throw new Error(data.error || "Could not start checkout.");
+                }
+                localStorage.setItem("ss_current_music_session", state.sessionId);
+                localStorage.setItem("ss_customer_phone", state.customerPhone);
+                window.location.href = data.checkout_url;
+            } catch (err) {
+                alert(err.message);
+                btnStripeCheckout.disabled = false;
+                btnStripeCheckout.innerHTML = '<i class="fa-solid fa-lock"></i> <span>Unlock Both Full Songs (£2.99)</span> <i class="fa-solid fa-arrow-right"></i>';
+            }
+        });
+
+        document.addEventListener("contextmenu", (e) => {
+            if (e.target.closest("audio") || e.target.closest(".spotify-track-card")) e.preventDefault();
+        });
+    </script>
+</body>
+</html>

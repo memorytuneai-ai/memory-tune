@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Review & Approve Lyrics | Memory Tune</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="questionario.css?v=20261214-v2">
+    <link rel="icon" type="image/jpeg" href="memory-tune-tab-logo.jpeg?v=20260515-tablogo">
+    <meta name="theme-color" content="#121212">
+
+    <!-- Meta Pixel Code -->
+    <script>
+        !function (f, b, e, v, n, t, s) {
+            if (f.fbq) return; n = f.fbq = function () {
+                n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+            };
+            if (!f._fbq) f._fbq = n;
+            n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [];
+            t = b.createElement(e); t.async = !0; t.src = v;
+            s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+        }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1734777067986344');
+        fbq('track', 'PageView');
+    </script>
+    <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1734777067986344&ev=PageView&noscript=1" /></noscript>
+
+    <!-- Google Analytics (GA4) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3GKYBLVHQP"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-3GKYBLVHQP');
+    </script>
+
+    <style>
+        .btn-approve-lyrics {
+            background: linear-gradient(135deg, #d88d4a, #a65f26);
+            color: #fff;
+            border: none;
+            padding: 16px 34px;
+            border-radius: 36px;
+            font-weight: 800;
+            font-size: 1.02rem;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            box-shadow: 0 10px 28px rgba(184, 115, 51, 0.45);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .btn-approve-lyrics:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 14px 36px rgba(184, 115, 51, 0.65);
+        }
+    </style>
+</head>
+
+<body class="stepper-body">
+    <header class="studio-header">
+        <div class="container studio-topbar">
+            <a href="/" class="brand-link">
+                <img src="logo.png?v=memorytune-20260510" alt="Memory Tune" class="brand-logo" onerror="this.style.display='none'">
+                <div class="brand-title-block">
+                    <span class="brand-main-text">MEMORY TUNE</span>
+                    <span class="brand-sub-text">SONG STUDIO</span>
+                </div>
+            </a>
+            <div class="topbar-actions">
+                <span id="draftSaveIndicator" class="draft-indicator"><i class="fa-solid fa-cloud-arrow-up"></i> Draft saved</span>
+                <a href="/my-songs" class="my-songs-pill"><i class="fa-solid fa-music"></i> My songs</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container studio-main">
+        <div class="step-card" style="position:relative;">
+            <div class="lyrics-loading-overlay" id="regenOverlay" hidden>
+                <div class="loading-animation-container">
+                    <div class="music-notes-pulse">
+                        <i class="fa-solid fa-music note-1"></i>
+                        <i class="fa-solid fa-heart note-2"></i>
+                        <i class="fa-solid fa-compact-disc note-3"></i>
+                    </div>
+                    <h3 class="loading-headline">Rewriting your lyrics with AI...</h3>
+                    <p class="loading-subline">Crafting a fresh version of your story.</p>
+                    <div class="loading-progress-bar"><div class="loading-bar-fill"></div></div>
+                </div>
+            </div>
+
+            <div class="step-header-box">
+                <span class="step-pill">Review & Edit Lyrics</span>
+                <h1 class="step-main-title">Your personalised lyrics are ready</h1>
+                <p class="step-desc">Edit any line directly below, ask the AI to rewrite it, or approve to choose your music style and voice.</p>
+            </div>
+
+            <div class="lyrics-blocks-container">
+                <div class="lyric-block-card">
+                    <div class="lyric-block-header">
+                        <span class="lyric-badge">[Verse 1]</span>
+                        <span class="lyric-hint">Sets the beginning of your story</span>
+                    </div>
+                    <textarea class="lyric-textarea" id="lyricBlock1" rows="3"></textarea>
+                </div>
+
+                <div class="lyric-block-card highlight-chorus">
+                    <div class="lyric-block-header">
+                        <span class="lyric-badge chorus-badge">[Chorus]</span>
+                        <span class="lyric-hint">The emotional heart of the song</span>
+                    </div>
+                    <textarea class="lyric-textarea" id="lyricBlockChorus" rows="3"></textarea>
+                </div>
+
+                <div class="lyric-block-card">
+                    <div class="lyric-block-header">
+                        <span class="lyric-badge">[Verse 2]</span>
+                        <span class="lyric-hint">Deepens details and memorable moments</span>
+                    </div>
+                    <textarea class="lyric-textarea" id="lyricBlock2" rows="3"></textarea>
+                </div>
+
+                <div class="lyric-block-card">
+                    <div class="lyric-block-header">
+                        <span class="lyric-badge">[Bridge]</span>
+                        <span class="lyric-hint">A tender transition before the climax</span>
+                    </div>
+                    <textarea class="lyric-textarea" id="lyricBlockBridge" rows="3"></textarea>
+                </div>
+
+                <div class="lyric-block-card">
+                    <div class="lyric-block-header">
+                        <span class="lyric-badge">[Final]</span>
+                        <span class="lyric-hint">A lasting closing phrase</span>
+                    </div>
+                    <textarea class="lyric-textarea" id="lyricBlockFinal" rows="3"></textarea>
+                </div>
+            </div>
+
+            <div class="step-actions-footer">
+                <a href="/questionario" class="btn-step-secondary"><i class="fa-solid fa-arrow-left"></i> Edit Answers</a>
+                <button type="button" class="btn-step-outline" id="btnRegenerate"><i class="fa-solid fa-arrows-rotate"></i> Ask AI to Rewrite</button>
+                <button type="button" class="btn-approve-lyrics" id="btnApproveLyrics">
+                    <i class="fa-solid fa-check-double"></i>
+                    <span>Approve Lyrics & Choose Style</span>
+                    <i class="fa-solid fa-arrow-right"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script src="funnel-state.js?v=20261214"></script>
+    <script>
+        const state = window.loadFunnelState();
+        const b1 = document.getElementById("lyricBlock1");
+        const bc = document.getElementById("lyricBlockChorus");
+        const b2 = document.getElementById("lyricBlock2");
+        const bb = document.getElementById("lyricBlockBridge");
+        const bf = document.getElementById("lyricBlockFinal");
+        const regenOverlay = document.getElementById("regenOverlay");
+
+        function populate() {
+            b1.value = state.lyricsBlocks?.verse1 || "";
+            bc.value = state.lyricsBlocks?.chorus || "";
+            b2.value = state.lyricsBlocks?.verse2 || "";
+            bb.value = state.lyricsBlocks?.bridge || "";
+            bf.value = state.lyricsBlocks?.final || "";
+        }
+        populate();
+
+        [b1, bc, b2, bb, bf].forEach((el) => {
+            el.addEventListener("input", () => {
+                state.lyricsBlocks = {
+                    verse1: b1.value,
+                    chorus: bc.value,
+                    verse2: b2.value,
+                    bridge: bb.value,
+                    final: bf.value
+                };
+                window.saveFunnelState(state);
+            });
+        });
+
+        document.getElementById("btnRegenerate").addEventListener("click", async () => {
+            regenOverlay.hidden = false;
+            try {
+                const occConfig = window.MT_OCCASIONS[state.occasion] || window.MT_OCCASIONS["romantic-song"];
+                const response = await fetch(window.location.origin + "/api/generate-lyrics", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        occasionLabel: occConfig.label,
+                        style: state.style || "Modern emotional pop",
+                        fields: state.fields || {}
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok || (!data.blocks?.length && !data.text)) {
+                    throw new Error(data.error || "Could not regenerate lyrics.");
+                }
+
+                state.lyricsBlocks = { verse1: "", chorus: "", verse2: "", bridge: "", final: "" };
+                if (data.blocks?.length) {
+                    data.blocks.forEach((b) => {
+                        const h = (b.heading || "").toLowerCase();
+                        if (h.includes("verse 1") || h.includes("intro")) state.lyricsBlocks.verse1 = (state.lyricsBlocks.verse1 ? state.lyricsBlocks.verse1 + "\n\n" : "") + b.text;
+                        else if (h.includes("chorus")) { if (!state.lyricsBlocks.chorus) state.lyricsBlocks.chorus = b.text; else if (!state.lyricsBlocks.final) state.lyricsBlocks.final = b.text; }
+                        else if (h.includes("verse 2")) state.lyricsBlocks.verse2 = b.text;
+                        else if (h.includes("bridge")) state.lyricsBlocks.bridge = b.text;
+                        else if (h.includes("final") || h.includes("outro")) state.lyricsBlocks.final = b.text;
+                    });
+                } else {
+                    const p = data.text.split(/\n\s*\n/).filter(x => x.trim());
+                    state.lyricsBlocks = { verse1: p[0] || "", chorus: p[1] || "", verse2: p[2] || "", bridge: p[3] || "", final: p[4] || "" };
+                }
+                window.saveFunnelState(state);
+                populate();
+            } catch (err) {
+                alert(err.message);
+            } finally {
+                regenOverlay.hidden = true;
+            }
+        });
+
+        document.getElementById("btnApproveLyrics").addEventListener("click", () => {
+            state.lyricsBlocks = {
+                verse1: b1.value,
+                chorus: bc.value,
+                verse2: b2.value,
+                bridge: bb.value,
+                final: bf.value
+            };
+            window.saveFunnelState(state);
+            window.trackGa("approve_lyrics", { occasion: state.occasion });
+            window.location.href = "/estilo-e-voz";
+        });
+    </script>
+</body>
+</html>

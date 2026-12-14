@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Choose Style & Voice | Memory Tune</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="questionario.css?v=20261214-v2">
+    <link rel="icon" type="image/jpeg" href="memory-tune-tab-logo.jpeg?v=20260515-tablogo">
+    <meta name="theme-color" content="#121212">
+
+    <!-- Meta Pixel Code -->
+    <script>
+        !function (f, b, e, v, n, t, s) {
+            if (f.fbq) return; n = f.fbq = function () {
+                n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments);
+            };
+            if (!f._fbq) f._fbq = n;
+            n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = [];
+            t = b.createElement(e); t.async = !0; t.src = v;
+            s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s);
+        }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
+        fbq('init', '1734777067986344');
+        fbq('track', 'PageView');
+    </script>
+    <noscript><img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=1734777067986344&ev=PageView&noscript=1" /></noscript>
+
+    <!-- Google Analytics (GA4) -->
+    <script async src="https://www.googletagmanager.com/gtag/js?id=G-3GKYBLVHQP"></script>
+    <script>
+        window.dataLayer = window.dataLayer || [];
+        function gtag(){dataLayer.push(arguments);}
+        gtag('js', new Date());
+        gtag('config', 'G-3GKYBLVHQP');
+    </script>
+</head>
+
+<body class="stepper-body">
+    <header class="studio-header">
+        <div class="container studio-topbar">
+            <a href="/" class="brand-link">
+                <img src="logo.png?v=memorytune-20260510" alt="Memory Tune" class="brand-logo" onerror="this.style.display='none'">
+                <div class="brand-title-block">
+                    <span class="brand-main-text">MEMORY TUNE</span>
+                    <span class="brand-sub-text">SONG STUDIO</span>
+                </div>
+            </a>
+            <div class="topbar-actions">
+                <a href="/my-songs" class="my-songs-pill"><i class="fa-solid fa-music"></i> My songs</a>
+            </div>
+        </div>
+    </header>
+
+    <main class="container studio-main">
+        <div class="step-card">
+            <div class="step-header-box">
+                <span class="step-pill">Style, Voice & Delivery</span>
+                <h1 class="step-main-title">Choose your music style & voice</h1>
+                <p class="step-desc">Pick the genre that best fits your story, choose the vocal tone, and enter your contact details to generate your song.</p>
+            </div>
+
+            <div class="genre-grid-selection" id="genreSelectionGrid"></div>
+
+            <div class="voice-selection-box">
+                <h3 class="subsection-title"><i class="fa-solid fa-microphone-lines"></i> Preferred Voice</h3>
+                <p class="subsection-subtitle">Select the vocal interpretation that feels right for this story.</p>
+                <div class="voice-cards-row">
+                    <label class="voice-card is-selected" data-voice="female">
+                        <input type="radio" name="voiceGender" value="female" checked>
+                        <div class="voice-card-content">
+                            <div class="voice-icon-circle"><i class="fa-solid fa-venus"></i></div>
+                            <strong>Female Voice</strong>
+                            <span>Warm, emotional & expressive</span>
+                        </div>
+                    </label>
+                    <label class="voice-card" data-voice="male">
+                        <input type="radio" name="voiceGender" value="male">
+                        <div class="voice-card-content">
+                            <div class="voice-icon-circle"><i class="fa-solid fa-mars"></i></div>
+                            <strong>Male Voice</strong>
+                            <span>Deep, gentle & heartfelt</span>
+                        </div>
+                    </label>
+                </div>
+            </div>
+
+            <div class="contact-details-box">
+                <h3 class="contact-box-title"><i class="fa-solid fa-bell"></i> Where should we send your finished song?</h3>
+                <p class="contact-box-desc">Enter your email and WhatsApp so you can receive notifications and recover your song anytime.</p>
+                <div class="contact-inputs-grid">
+                    <div class="input-group">
+                        <label for="clientEmailInput"><i class="fa-regular fa-envelope"></i> E-mail Address <span style="color:#e09f67">*</span></label>
+                        <input type="email" id="clientEmailInput" placeholder="your.name@example.com" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="clientPhoneInput"><i class="fa-brands fa-whatsapp"></i> WhatsApp Number <span style="color:#e09f67">*</span></label>
+                        <input type="tel" id="clientPhoneInput" placeholder="+44 7123 456789 or +55 11 9..." required>
+                        <small class="field-hint">Include country code (e.g. +44 or +55)</small>
+                    </div>
+                </div>
+            </div>
+
+            <div class="step-actions-footer">
+                <a href="/revisar-letra" class="btn-step-secondary"><i class="fa-solid fa-arrow-left"></i> Back to Lyrics</a>
+                <button type="button" class="btn-step-primary" id="btnGenerateMusic">
+                    <span>Generate My Song</span>
+                    <i class="fa-solid fa-music"></i>
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <script src="funnel-state.js?v=20261214"></script>
+    <script>
+        const state = window.loadFunnelState();
+        const genreGrid = document.getElementById("genreSelectionGrid");
+        const emailInput = document.getElementById("clientEmailInput");
+        const phoneInput = document.getElementById("clientPhoneInput");
+        const btnGenerate = document.getElementById("btnGenerateMusic");
+
+        if (state.customerEmail) emailInput.value = state.customerEmail;
+        if (state.customerPhone) phoneInput.value = state.customerPhone;
+
+        let currentAudio = null;
+        let currentBtn = null;
+
+        genreGrid.innerHTML = window.MT_GENRES.map((g) => {
+            const isSelected = state.style === g.id;
+            return `
+                <div class="genre-card ${isSelected ? 'is-selected' : ''}" data-style="${g.id}">
+                    <div class="genre-card-head">
+                        <span class="genre-name">${g.name}</span>
+                        <i class="fa-solid ${g.icon} genre-icon"></i>
+                    </div>
+                    <p class="genre-desc">${g.desc}</p>
+                    <button type="button" class="genre-preview-btn" data-sample="${g.sample}">
+                        <i class="fa-solid fa-play"></i> Sample
+                    </button>
+                </div>
+            `;
+        }).join("");
+
+        genreGrid.querySelectorAll(".genre-card").forEach((card) => {
+            card.addEventListener("click", (e) => {
+                if (e.target.closest(".genre-preview-btn")) return;
+                genreGrid.querySelectorAll(".genre-card").forEach(c => c.classList.remove("is-selected"));
+                card.classList.add("is-selected");
+                state.style = card.dataset.style;
+                window.saveFunnelState(state);
+            });
+        });
+
+        genreGrid.querySelectorAll(".genre-preview-btn").forEach((btn) => {
+            btn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                if (currentAudio) {
+                    currentAudio.pause();
+                    currentAudio = null;
+                    if (currentBtn) {
+                        currentBtn.classList.remove("is-playing");
+                        currentBtn.innerHTML = '<i class="fa-solid fa-play"></i> Sample';
+                    }
+                    if (currentBtn === btn) { currentBtn = null; return; }
+                }
+                const audio = new Audio(btn.dataset.sample);
+                currentAudio = audio;
+                currentBtn = btn;
+                btn.classList.add("is-playing");
+                btn.innerHTML = '<i class="fa-solid fa-pause"></i> Pause';
+                audio.play().catch(() => {});
+                audio.onended = () => {
+                    btn.classList.remove("is-playing");
+                    btn.innerHTML = '<i class="fa-solid fa-play"></i> Sample';
+                    currentAudio = null;
+                    currentBtn = null;
+                };
+            });
+        });
+
+        document.querySelectorAll('input[name="voiceGender"]').forEach((radio) => {
+            if (radio.value === state.voiceGender) radio.checked = true;
+            radio.closest(".voice-card").classList.toggle("is-selected", radio.value === state.voiceGender);
+            radio.addEventListener("change", () => {
+                state.voiceGender = radio.value;
+                document.querySelectorAll(".voice-card").forEach(c => c.classList.remove("is-selected"));
+                radio.closest(".voice-card").classList.add("is-selected");
+                window.saveFunnelState(state);
+            });
+        });
+
+        emailInput.addEventListener("input", () => { state.customerEmail = emailInput.value.trim(); window.saveFunnelState(state); });
+        phoneInput.addEventListener("input", () => { state.customerPhone = phoneInput.value.trim(); window.saveFunnelState(state); });
+
+        function buildFullLyrics() {
+            const b = state.lyricsBlocks || {};
+            return [
+                b.verse1 ? `[Verse 1]\n${b.verse1.trim()}` : "",
+                b.chorus ? `[Chorus]\n${b.chorus.trim()}` : "",
+                b.verse2 ? `[Verse 2]\n${b.verse2.trim()}` : "",
+                b.bridge ? `[Bridge]\n${b.bridge.trim()}` : "",
+                b.chorus ? `[Chorus]\n${b.chorus.trim()}` : "",
+                b.final ? `[Final]\n${b.final.trim()}` : ""
+            ].filter(Boolean).join("\n\n");
+        }
+
+        btnGenerate.addEventListener("click", async () => {
+            if (!emailInput.value.trim() || !emailInput.value.includes("@")) {
+                alert("Please enter a valid email address.");
+                emailInput.focus();
+                return;
+            }
+            if (!phoneInput.value.trim()) {
+                alert("Please enter your WhatsApp number with country code.");
+                phoneInput.focus();
+                return;
+            }
+
+            if (currentAudio) currentAudio.pause();
+            btnGenerate.disabled = true;
+            btnGenerate.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Starting studio...';
+
+            // Fresh session for new generation
+            state.sessionId = "mt_" + Date.now() + "_" + Math.random().toString(36).substring(2, 9);
+            state.audioUrl1 = null;
+            state.audioUrl2 = null;
+            state.customerEmail = emailInput.value.trim();
+            state.customerPhone = phoneInput.value.trim();
+            window.saveFunnelState(state);
+
+            try {
+                const occConfig = window.MT_OCCASIONS[state.occasion] || window.MT_OCCASIONS["romantic-song"];
+                const response = await fetch(window.location.origin + "/api/music/create", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        session_id: state.sessionId,
+                        lyrics: buildFullLyrics(),
+                        music_style: state.style,
+                        voice_gender: state.voiceGender,
+                        occasion: occConfig.label,
+                        customer_phone: state.customerPhone,
+                        customer_email: state.customerEmail
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok || data.error) {
+                    throw new Error(data.error || "Could not start music generation.");
+                }
+
+                state.taskId = data.task_id;
+                state.conversionId1 = data.conversion_id_1;
+                state.conversionId2 = data.conversion_id_2;
+                window.saveFunnelState(state);
+
+                window.location.href = "/producao";
+            } catch (err) {
+                alert(err.message);
+                btnGenerate.disabled = false;
+                btnGenerate.innerHTML = '<span>Generate My Song</span> <i class="fa-solid fa-music"></i>';
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+/**
+ * FUNNEL-STATE.JS — Shared state, occasions, genres, and tracking for the multi-page funnel.
+ */
+
+window.MT_STORAGE_KEY = 'mt_funnel_draft';
+window.MT_PRICE_GBP = 2.99;
+
+window.MT_GENRES = [
+    { id: "Modern emotional pop", name: "Pop Romântico", icon: "fa-heart", desc: "Suave, envolvente e moderno", sample: "love-story.mp3" },
+    { id: "Piano cinematic", name: "Balada Emocional", icon: "fa-music", desc: "Intensa, acústica e comovente", sample: "baby-arrival.mp3" },
+    { id: "Acoustic folk", name: "Voz e Violão Acústico", icon: "fa-guitar", desc: "Íntimo, delicado e autêntico", sample: "marriage-proposal.mp3" },
+    { id: "Sertanejo (Brazil)", name: "Sertanejo Acústico", icon: "fa-compact-disc", desc: "Harmônico, apaixonado e marcante", sample: "mothers-day.mp3" },
+    { id: "UK pop ballad", name: "UK Pop / Ed Sheeran style", icon: "fa-microphone", desc: "Melódico, poético e cativante", sample: "love-story.mp3" },
+    { id: "R&B", name: "R&B Soul", icon: "fa-wave-square", desc: "Groove suave e interpretação calorosa", sample: "baby-arrival.mp3" },
+    { id: "Rock", name: "Rock Acústico", icon: "fa-bolt", desc: "Vibrante com energia e emoção", sample: "marriage-proposal.mp3" },
+    { id: "Lo-fi emotional", name: "Lo-fi Suave", icon: "fa-headphones", desc: "Aconchegante e contemporâneo", sample: "mothers-day.mp3" }
+];
+
+window.MT_OCCASIONS = {
+    "romantic-song": {
+        label: "Romantic Song",
+        title: "A love song for your special someone",
+        intro: "Tell us the memories, small moments and phrases that make your bond unique.",
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Who is creating this song?", required: true },
+            { id: "lovedOneName", label: "Name of the loved one", type: "text", placeholder: "Example: Isabella", required: true },
+            { id: "howMet", label: "How did your story begin?", type: "textarea", placeholder: "Where and how did you first meet?", rows: 3 },
+            { id: "specialMoment", label: "What moment marked your story most?", type: "textarea", placeholder: "A trip, a conversation, a rainy afternoon...", rows: 3 },
+            { id: "whatYouLoveMost", label: "What do you admire most about them?", type: "textarea", placeholder: "Their smile, kindness, support, laugh...", rows: 3 },
+            { id: "specialDetail", label: "Any nickname or inside joke to include?", type: "text", placeholder: "Example: My sunshine, coffee dates, etc." }
+        ]
+    },
+    "aniversario": {
+        label: "Birthday",
+        title: "A birthday song full of affection",
+        intro: "Celebrate their life with gratitude, joyful memories and wishes for the future.",
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Who is giving this gift?", required: true },
+            { id: "personName", label: "Birthday person's name", type: "text", placeholder: "Example: Charlotte", required: true },
+            { id: "relationship", label: "Who are they to you?", type: "text", placeholder: "My wife, husband, mother, best friend..." },
+            { id: "favoriteMemory", label: "A memory that shines bright", type: "textarea", placeholder: "Share a story that always brings a smile.", rows: 3 },
+            { id: "admiredTraits", label: "Qualities that make them unforgettable", type: "textarea", placeholder: "Strength, joy, dedication, warmth...", rows: 3 }
+        ]
+    },
+    "casamento": {
+        label: "Marriage proposal",
+        title: "A song for a lifetime promise",
+        intro: "A cinematic soundtrack designed for an unforgettable proposal or anniversary.",
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Who will ask the question?", required: true },
+            { id: "personName", label: "Their name", type: "text", placeholder: "Example: Emily", required: true },
+            { id: "coupleStory", label: "The journey that brought you here", type: "textarea", placeholder: "How you built your connection over time...", rows: 3 },
+            { id: "turningPoint", label: "The moment you knew it was forever", type: "textarea", placeholder: "When did you know you wanted to spend your life together?", rows: 3 },
+            { id: "futureDream", label: "The future you dream of building together", type: "textarea", placeholder: "A home, travels, growing old together...", rows: 3 }
+        ]
+    },
+    "revelacao": {
+        label: "Baby arrival",
+        title: "Welcoming a new life with music",
+        intro: "Capture tenderness, waiting with open hearts and the miracle of a child.",
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Who is requesting this song?", required: true },
+            { id: "parentsNames", label: "Parents' names", type: "text", placeholder: "Example: Olivia & James", required: true },
+            { id: "babyMessage", label: "Message for the baby", type: "textarea", placeholder: "What do you want this baby to feel when hearing this song?", rows: 3 },
+            { id: "boyName", label: "Chosen name (if boy)", type: "text", placeholder: "Example: Theo" },
+            { id: "girlName", label: "Chosen name (if girl)", type: "text", placeholder: "Example: Grace" }
+        ]
+    },
+    "homenagem": {
+        label: "Tribute & Gratitude",
+        title: "Honouring someone who shaped your story",
+        intro: "Turn deep gratitude and love into a song that will be kept as a family treasure.",
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Your name", required: true },
+            { id: "personName", label: "Name of the person being honoured", type: "text", placeholder: "Example: Margaret", required: true },
+            { id: "relationship", label: "Your relationship to them", type: "text", placeholder: "Grandmother, mentor, father, mother..." },
+            { id: "lifeImpact", label: "How did they shape your life?", type: "textarea", placeholder: "Lessons, kindness, protection, love...", rows: 4 },
+            { id: "specialTraits", label: "Qualities that must be mentioned", type: "textarea", placeholder: "Their faith, patience, embrace...", rows: 3 }
+        ]
+    },
+    "desculpa": {
+        label: "Apology & Reconciliation",
+        title: "A sincere song from the heart",
+        intro: "Built for vulnerability, truth and the hope of rebuilding what matters.",
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Who is apologising?", required: true },
+            { id: "personName", label: "Their name", type: "text", placeholder: "Example: Amelia", required: true },
+            { id: "whatHappened", label: "What happened (honestly)", type: "textarea", placeholder: "Speak from the heart without excuses...", rows: 3 },
+            { id: "hopeMessage", label: "What you hope to rebuild", type: "textarea", placeholder: "What does forgiveness mean for you both?", rows: 3 }
+        ]
+    },
+    "letraPronta": {
+        label: "Ready Lyrics",
+        title: "Paste your custom lyrics",
+        intro: "Paste your own poem or lyrics below. You have total creative freedom!",
+        ownLyrics: true,
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Who is the author?", required: true },
+            { id: "songTitle", label: "Song Title", type: "text", placeholder: "Example: Our Eternal Song" },
+            { id: "customLyrics", label: "Paste your complete lyrics here", type: "textarea", placeholder: "Paste your verses, chorus and lines here (no character limit)...", rows: 12, required: true }
+        ]
+    }
+};
+
+window.loadFunnelState = function () {
+    const defaults = {
+        occasion: "romantic-song",
+        fields: {},
+        style: "Modern emotional pop",
+        voiceGender: "female",
+        lyricsBlocks: { verse1: "", chorus: "", verse2: "", bridge: "", final: "" },
+        sessionId: null,
+        taskId: null,
+        conversionId1: null,
+        conversionId2: null,
+        audioUrl1: null,
+        audioUrl2: null,
+        customerPhone: "",
+        customerEmail: ""
+    };
+    try {
+        const saved = localStorage.getItem(window.MT_STORAGE_KEY);
+        if (saved) return Object.assign(defaults, JSON.parse(saved));
+    } catch (e) {}
+    return defaults;
+};
+
+window.saveFunnelState = function (state) {
+    try {
+        localStorage.setItem(window.MT_STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {}
+};
+
+window.trackPixel = function (eventName, data) {
+    if (typeof window.fbq === "function") {
+        window.fbq("track", eventName, data || {});
+    }
+};
+
+window.trackGa = function (eventName, params) {
+    if (typeof window.gtag === "function") {
+        window.gtag("event", eventName, params || {});
+    }
+};

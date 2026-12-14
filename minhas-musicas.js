@@ -1088,18 +1088,18 @@ async function loadLibrary() {
                     content_name: "Memory Tune personalised song",
                     content_ids: ["memory-tune-personalised-song"],
                     content_type: "product",
-                    value: confirmResult.amount || 9.90,
+                    value: confirmResult.amount || 2.99,
                     currency: "GBP",
                 });
                 trackGa("purchase", {
                     transaction_id: sessionId,
-                    value: confirmResult.amount || 9.90,
+                    value: confirmResult.amount || 2.99,
                     currency: "GBP",
                     items: [{ item_id: "memory-tune-personalised-song", item_name: "Memory Tune personalised song", quantity: 1 }],
                 });
                 trackGa("conversion_event_purchase", {
                     transaction_id: sessionId,
-                    value: confirmResult.amount || 9.90,
+                    value: confirmResult.amount || 2.99,
                     currency: "GBP",
                 });
             }

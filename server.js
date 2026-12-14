@@ -50,11 +50,11 @@ const VALID_COUPONS = {
 };
 const ADMIN_SECRET = process.env.ADMIN_SECRET || "";
 
-const LEGACY_PAYPAL_PRICE_GBP = Number(process.env.PAYPAL_PRICE_GBP || 9.90);
+const LEGACY_PAYPAL_PRICE_GBP = Number(process.env.PAYPAL_PRICE_GBP || 2.99);
 const LEGACY_PAYPAL_CURRENCY = process.env.PAYPAL_CURRENCY || "GBP";
 const LEGACY_PAYPAL_TITLE = process.env.PAYPAL_TITLE || "Memory Tune personalised song";
 const CHECKOUT_TITLE = process.env.CHECKOUT_TITLE || process.env.STRIPE_TITLE || LEGACY_PAYPAL_TITLE;
-const getCheckoutPriceGbp = () => 9.90;
+const getCheckoutPriceGbp = () => 2.99;
 const STRIPE_CURRENCY = String(process.env.STRIPE_CURRENCY || "gbp").toLowerCase();
 const PAYPAL_PRICE_GBP = LEGACY_PAYPAL_PRICE_GBP;
 const PAYPAL_CURRENCY = LEGACY_PAYPAL_CURRENCY;
@@ -108,6 +108,46 @@ app.get("/questionario", (req, res) => {
 
 app.get("/questionario.html", (req, res) => {
     res.sendFile(path.join(__dirname, "questionario.html"));
+});
+
+app.get("/ocasioes", (req, res) => {
+    res.sendFile(path.join(__dirname, "ocasioes.html"));
+});
+
+app.get("/ocasioes.html", (req, res) => {
+    res.sendFile(path.join(__dirname, "ocasioes.html"));
+});
+
+app.get("/gerando-letra", (req, res) => {
+    res.sendFile(path.join(__dirname, "gerando-letra.html"));
+});
+
+app.get("/gerando-letra.html", (req, res) => {
+    res.sendFile(path.join(__dirname, "gerando-letra.html"));
+});
+
+app.get("/revisar-letra", (req, res) => {
+    res.sendFile(path.join(__dirname, "revisar-letra.html"));
+});
+
+app.get("/revisar-letra.html", (req, res) => {
+    res.sendFile(path.join(__dirname, "revisar-letra.html"));
+});
+
+app.get("/estilo-e-voz", (req, res) => {
+    res.sendFile(path.join(__dirname, "estilo-e-voz.html"));
+});
+
+app.get("/estilo-e-voz.html", (req, res) => {
+    res.sendFile(path.join(__dirname, "estilo-e-voz.html"));
+});
+
+app.get("/producao", (req, res) => {
+    res.sendFile(path.join(__dirname, "producao.html"));
+});
+
+app.get("/producao.html", (req, res) => {
+    res.sendFile(path.join(__dirname, "producao.html"));
 });
 
 app.get("/my-songs", (req, res) => {
