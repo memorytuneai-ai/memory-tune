@@ -6,14 +6,14 @@ window.MT_STORAGE_KEY = 'mt_funnel_draft';
 window.MT_PRICE_GBP = 2.99;
 
 window.MT_GENRES = [
-    { id: "Modern emotional pop", name: "Pop Romântico", icon: "fa-heart", desc: "Suave, envolvente e moderno", sample: "love-story.mp3" },
-    { id: "Piano cinematic", name: "Balada Emocional", icon: "fa-music", desc: "Intensa, acústica e comovente", sample: "baby-arrival.mp3" },
-    { id: "Acoustic folk", name: "Voz e Violão Acústico", icon: "fa-guitar", desc: "Íntimo, delicado e autêntico", sample: "marriage-proposal.mp3" },
-    { id: "Sertanejo (Brazil)", name: "Sertanejo Acústico", icon: "fa-compact-disc", desc: "Harmônico, apaixonado e marcante", sample: "mothers-day.mp3" },
-    { id: "UK pop ballad", name: "UK Pop / Ed Sheeran style", icon: "fa-microphone", desc: "Melódico, poético e cativante", sample: "love-story.mp3" },
-    { id: "R&B", name: "R&B Soul", icon: "fa-wave-square", desc: "Groove suave e interpretação calorosa", sample: "baby-arrival.mp3" },
-    { id: "Rock", name: "Rock Acústico", icon: "fa-bolt", desc: "Vibrante com energia e emoção", sample: "marriage-proposal.mp3" },
-    { id: "Lo-fi emotional", name: "Lo-fi Suave", icon: "fa-headphones", desc: "Aconchegante e contemporâneo", sample: "mothers-day.mp3" }
+    { id: "Modern emotional pop", name: "Romantic Pop", icon: "fa-heart", desc: "Warm, uplifting and modern", sample: "love-story.mp3" },
+    { id: "UK pop ballad", name: "UK Pop Ballad", icon: "fa-microphone", desc: "Melodic, poetic and heartfelt", sample: "love-story.mp3" },
+    { id: "Acoustic folk", name: "Acoustic Folk", icon: "fa-guitar", desc: "Intimate, delicate and authentic", sample: "marriage-proposal.mp3" },
+    { id: "Indie pop", name: "Indie Pop", icon: "fa-compact-disc", desc: "Fresh, dreamy and British indie", sample: "mothers-day.mp3" },
+    { id: "R&B", name: "R&B & Soul", icon: "fa-wave-square", desc: "Smooth groove and warm vocals", sample: "baby-arrival.mp3" },
+    { id: "Piano cinematic", name: "Piano Ballad", icon: "fa-music", desc: "Cinematic, tender and emotional", sample: "baby-arrival.mp3" },
+    { id: "Rock", name: "Soft Rock", icon: "fa-bolt", desc: "Anthemic, warm and expressive", sample: "marriage-proposal.mp3" },
+    { id: "Lo-fi emotional", name: "Chill Lo-Fi", icon: "fa-headphones", desc: "Cosy, relaxed and contemporary", sample: "mothers-day.mp3" }
 ];
 
 window.MT_OCCASIONS = {
