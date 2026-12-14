@@ -161,16 +161,11 @@
 
             <div class="contact-details-box">
                 <h3 class="contact-box-title"><i class="fa-solid fa-bell"></i> Where should we send your finished song?</h3>
-                <p class="contact-box-desc">Enter your email and WhatsApp so you can receive notifications and recover your song anytime.</p>
-                <div class="contact-inputs-grid">
+                <p class="contact-box-desc">Enter your email so you can receive notifications and recover your song anytime.</p>
+                <div class="contact-inputs-grid" style="grid-template-columns: 1fr;">
                     <div class="input-group">
                         <label for="clientEmailInput"><i class="fa-regular fa-envelope"></i> E-mail Address <span style="color:#e09f67">*</span></label>
                         <input type="email" id="clientEmailInput" placeholder="your.name@example.com" required>
-                    </div>
-                    <div class="input-group">
-                        <label for="clientPhoneInput"><i class="fa-brands fa-whatsapp"></i> WhatsApp Number <span style="color:#e09f67">*</span></label>
-                        <input type="tel" id="clientPhoneInput" placeholder="+44 7123 456789 or +55 11 9..." required>
-                        <small class="field-hint">Include country code (e.g. +44 or +55)</small>
                     </div>
                 </div>
             </div>
@@ -190,11 +185,9 @@
         const state = window.loadFunnelState();
         const genreGrid = document.getElementById("genreSelectionGrid");
         const emailInput = document.getElementById("clientEmailInput");
-        const phoneInput = document.getElementById("clientPhoneInput");
         const btnGenerate = document.getElementById("btnGenerateMusic");
 
         if (state.customerEmail) emailInput.value = state.customerEmail;
-        if (state.customerPhone) phoneInput.value = state.customerPhone;
 
         let currentAudio = null;
         let currentBtn = null;
@@ -264,7 +257,6 @@
         });
 
         emailInput.addEventListener("input", () => { state.customerEmail = emailInput.value.trim(); window.saveFunnelState(state); });
-        phoneInput.addEventListener("input", () => { state.customerPhone = phoneInput.value.trim(); window.saveFunnelState(state); });
 
         function buildFullLyrics() {
             const b = state.lyricsBlocks || {};
@@ -284,11 +276,6 @@
                 emailInput.focus();
                 return;
             }
-            if (!phoneInput.value.trim()) {
-                alert("Please enter your WhatsApp number with country code.");
-                phoneInput.focus();
-                return;
-            }
 
             if (currentAudio) currentAudio.pause();
             btnGenerate.disabled = true;
@@ -299,7 +286,7 @@
             state.audioUrl1 = null;
             state.audioUrl2 = null;
             state.customerEmail = emailInput.value.trim();
-            state.customerPhone = phoneInput.value.trim();
+            state.customerPhone = state.customerPhone || "+440000000000";
             window.saveFunnelState(state);
 
             try {
