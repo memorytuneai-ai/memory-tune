@@ -606,9 +606,10 @@
             const periodOrders = allOrders.filter(o => isInPeriod(getOrderDate(o)));
 
             // KPIs based on period
-            const paidInPeriod = periodOrders.filter(o => Boolean(o.paid));
-            const pendingInPeriod = periodOrders.filter(o => !o.paid);
-            const revenue = paidInPeriod.reduce((sum, o) => sum + (Number(o.amount_gbp || o.amount || 2.99)), 0);
+            const isOrderPaid = (o) => Boolean(o.paid || o.status === "pago");
+            const paidInPeriod = periodOrders.filter(isOrderPaid);
+            const pendingInPeriod = periodOrders.filter(o => !isOrderPaid(o));
+            const revenue = paidInPeriod.reduce((sum, o) => sum + (Number(o.valor_numero || o.amount_gbp || o.amount || 2.99)), 0);
             const conv = periodOrders.length ? ((paidInPeriod.length / periodOrders.length) * 100).toFixed(1) : "0.0";
             const avg = paidInPeriod.length ? (revenue / paidInPeriod.length).toFixed(2) : "0.00";
 
@@ -621,8 +622,9 @@
 
             // Table filters
             const filtered = periodOrders.filter((o) => {
-                if (status === "paid" && !o.paid) return false;
-                if (status === "pending" && o.paid) return false;
+                const paidFlag = isOrderPaid(o);
+                if (status === "paid" && !paidFlag) return false;
+                if (status === "pending" && paidFlag) return false;
                 if (occasion !== "all" && o.occasion !== occasion) return false;
                 if (style !== "all" && o.style !== style) return false;
                 if (search) {
@@ -645,8 +647,8 @@
             tbody.innerHTML = filtered.map((o) => {
                 const d = getOrderDate(o);
                 const dateStr = isNaN(d.getTime()) ? "—" : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
-                const isPaid = Boolean(o.paid);
-                const amount = Number(o.amount_gbp || o.amount || 2.99).toFixed(2);
+                const isPaid = isOrderPaid(o);
+                const amount = Number(o.valor_numero || o.amount_gbp || o.amount || 2.99).toFixed(2);
                 return `
                     <tr>
                         <td>${dateStr}</td>
