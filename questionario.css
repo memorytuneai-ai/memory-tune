@@ -1422,15 +1422,28 @@ body.stepper-body {
 
 @media (max-width: 600px) {
     .mt-stepper-wrap {
-        padding: 10px 12px;
-        margin-bottom: 12px;
+        padding: 7px 10px;
+        margin-bottom: 8px;
+        border-radius: 12px;
+    }
+    .mt-step-node {
+        min-width: 30px;
+    }
+    .mt-step-circle {
+        width: 22px;
+        height: 22px;
+        font-size: 0.65rem;
+    }
+    .mt-stepper-line-bg,
+    .mt-stepper-line-fill {
+        top: 11px;
     }
     .mt-step-label {
         display: none;
     }
     .mt-stepper-summary {
-        margin-top: 8px;
-        padding-top: 6px;
-        font-size: 0.72rem;
+        margin-top: 5px;
+        padding-top: 5px;
+        font-size: 0.66rem;
     }
 }
