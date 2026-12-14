@@ -138,12 +138,24 @@
         }
         @media (max-width: 899px) {
             html, body.no-scroll-home {
-                height: 100dvh;
+                height: auto;
+                min-height: 100dvh;
                 overflow-y: auto;
             }
+            body.no-scroll-home main {
+                overflow: visible;
+                height: auto;
+                flex: none;
+            }
             body.no-scroll-home .emotional-hero {
+                height: auto;
+                align-items: flex-start;
                 padding-top: 16px !important;
                 padding-bottom: 24px !important;
+            }
+            body.no-scroll-home .emotional-hero-container {
+                height: auto;
+                align-items: flex-start;
             }
         }
     </style>
