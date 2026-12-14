@@ -1292,3 +1292,145 @@ body.stepper-body {
         display: none;
     }
 }
+
+
+/* =========================================================
+   MT-STEPPER: Horizontal Progress Indicator (All Pages)
+   ========================================================= */
+.mt-stepper-wrap {
+    margin-bottom: 18px;
+    padding: 14px 18px;
+    background: rgba(26, 26, 26, 0.92);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 16px;
+}
+
+.mt-stepper-track {
+    position: relative;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    max-width: 720px;
+    margin: 0 auto;
+}
+
+.mt-stepper-line-bg {
+    position: absolute;
+    top: 14px;
+    left: 20px;
+    right: 20px;
+    height: 2px;
+    background: rgba(255, 255, 255, 0.1);
+    z-index: 1;
+}
+
+.mt-stepper-line-fill {
+    position: absolute;
+    top: 14px;
+    left: 20px;
+    height: 2px;
+    background: linear-gradient(90deg, #88c057, #e09f67);
+    z-index: 2;
+    transition: width 0.35s ease;
+}
+
+.mt-step-node {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    min-width: 44px;
+}
+
+.mt-step-circle {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #181818;
+    border: 2px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: #888;
+    transition: all 0.25s ease;
+}
+
+.mt-step-check {
+    display: none;
+    font-size: 0.7rem;
+}
+
+.mt-step-label {
+    font-size: 0.7rem;
+    font-weight: 600;
+    color: #777;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.mt-step-node.is-active .mt-step-circle {
+    border-color: #e09f67;
+    background: #2b1e16;
+    color: #f5b078;
+    box-shadow: 0 0 14px rgba(224, 159, 103, 0.45);
+    transform: scale(1.08);
+}
+
+.mt-step-node.is-active .mt-step-label {
+    color: #e09f67;
+    font-weight: 700;
+}
+
+.mt-step-node.is-complete .mt-step-circle {
+    border-color: #88c057;
+    background: #172812;
+    color: #88c057;
+}
+
+.mt-step-node.is-complete .mt-step-num {
+    display: none;
+}
+
+.mt-step-node.is-complete .mt-step-check {
+    display: inline-block;
+}
+
+.mt-step-node.is-complete .mt-step-label {
+    color: #aaa;
+}
+
+.mt-stepper-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.06);
+    font-size: 0.76rem;
+    color: #999;
+}
+
+.mt-summary-current strong {
+    color: #e09f67;
+}
+
+@media (max-width: 600px) {
+    .mt-stepper-wrap {
+        padding: 10px 12px;
+        margin-bottom: 12px;
+    }
+    .mt-step-label {
+        display: none;
+    }
+    .mt-stepper-summary {
+        margin-top: 8px;
+        padding-top: 6px;
+        font-size: 0.72rem;
+    }
+}

@@ -127,6 +127,7 @@
     </header>
 
     <main class="container studio-main">
+        <div id="funnelStepper"></div>
         <div class="step-card">
             <div class="step-header-box">
                 <span class="step-pill">Style, Voice & Delivery</span>
@@ -182,6 +183,7 @@
 
     <script src="funnel-state.js?v=20261214"></script>
     <script>
+        window.renderFunnelStepper(4);
         const state = window.loadFunnelState();
         const genreGrid = document.getElementById("genreSelectionGrid");
         const emailInput = document.getElementById("clientEmailInput");

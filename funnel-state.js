@@ -142,3 +142,51 @@ window.trackGa = function (eventName, params) {
         window.gtag("event", eventName, params || {});
     }
 };
+
+
+window.renderFunnelStepper = function (currentStep) {
+    const container = document.getElementById("funnelStepper");
+    if (!container) return;
+
+    const steps = [
+        { num: 1, label: "Occasion" },
+        { num: 2, label: "Your Story" },
+        { num: 3, label: "AI Lyrics" },
+        { num: 4, label: "Style & Voice" },
+        { num: 5, label: "Previews" }
+    ];
+
+    const total = steps.length;
+    const clamped = Math.max(1, Math.min(total, currentStep));
+    const completedCount = clamped - 1;
+    const remainingCount = total - clamped;
+    const pct = ((clamped - 1) / (total - 1)) * 100;
+    const currentLabel = steps[clamped - 1].label;
+
+    const nodesHtml = steps.map((s) => {
+        const cls = s.num < clamped ? "is-complete" : (s.num === clamped ? "is-active" : "");
+        return `
+            <div class="mt-step-node ${cls}">
+                <div class="mt-step-circle">
+                    <span class="mt-step-num">${s.num}</span>
+                    <i class="fa-solid fa-check mt-step-check"></i>
+                </div>
+                <span class="mt-step-label">${s.label}</span>
+            </div>
+        `;
+    }).join("");
+
+    container.innerHTML = `
+        <div class="mt-stepper-wrap" role="progressbar" aria-valuenow="${clamped}" aria-valuemin="1" aria-valuemax="${total}">
+            <div class="mt-stepper-track">
+                <div class="mt-stepper-line-bg"></div>
+                <div class="mt-stepper-line-fill" style="width: ${pct}%;"></div>
+                ${nodesHtml}
+            </div>
+            <div class="mt-stepper-summary">
+                <span class="mt-summary-current">Step ${clamped} of ${total}: <strong>${currentLabel}</strong></span>
+                <span class="mt-summary-meta">${completedCount} completed &bull; ${remainingCount} remaining</span>
+            </div>
+        </div>
+    `;
+};
