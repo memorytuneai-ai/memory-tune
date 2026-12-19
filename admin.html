@@ -540,6 +540,53 @@
             styleSel.innerHTML = '<option value="all">All Styles</option>' + Array.from(styleSet).sort().map(v => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join("");
         }
 
+        const STYLE_PREFIXES = [
+            ["Romantic contemporary pop", "Romantic Pop"],
+            ["Modern British pop ballad", "UK Pop Ballad"],
+            ["Contemporary acoustic folk", "Acoustic Folk"],
+            ["Modern indie pop", "Indie Pop"],
+            ["Contemporary R&B", "R&B & Soul"],
+            ["Emotional piano-driven ballad", "Piano Ballad"],
+            ["Melodic soft rock", "Soft Rock"],
+            ["Chill lo-fi", "Chill Lo-Fi"],
+            ["Pop romântico contemporâneo", "Romantic Pop"],
+            ["Folk acústico contemporâneo", "Acoustic Folk"],
+            ["Lo-fi relaxante", "Chill Lo-Fi"],
+        ];
+        function shortStyle(style) {
+            const s = String(style || "").trim();
+            if (!s) return "—";
+            if (s.length <= 40) return s;
+            const hit = STYLE_PREFIXES.find(([prefix]) => s.toLowerCase().startsWith(prefix.toLowerCase()));
+            return hit ? hit[1] : s.slice(0, 40) + "…";
+        }
+
+        window.sendOrderEmail = async function (sessionId, isPaid, btn) {
+            const msg = isPaid
+                ? "Send the THANK-YOU e-mail with the download links to this customer?"
+                : "Send the REMINDER e-mail (songs ready, unlock for £2.99) to this customer?";
+            if (!confirm(msg)) return;
+            const original = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending...';
+            try {
+                const res = await fetch("/api/admin/orders/send-email", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${getToken()}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ session_id: sessionId })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "Could not send e-mail.");
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
+                setTimeout(() => { btn.innerHTML = original; btn.disabled = false; }, 2500);
+                alert(`E-mail sent to ${data.to}`);
+            } catch (err) {
+                alert(err.message);
+                btn.innerHTML = original;
+                btn.disabled = false;
+            }
+        };
+
         function getOrderDate(o) {
             return new Date(o.paid_at || o.updated_at || o.created_at || 0);
         }
@@ -632,7 +679,7 @@
                         </td>
                         <td>
                             <strong>${escapeHtml(o.occasion || "—")}</strong>
-                            <span class="customer-sub">${escapeHtml(o.style || "—")}</span>
+                            <span class="customer-sub">${escapeHtml(shortStyle(o.style))}</span>
                         </td>
                         <td>
                             <span class="status-badge ${isPaid ? "status-paid" : "status-pending"}">
@@ -647,6 +694,7 @@
                             </button>
                             ${o.download_url_1 ? `<a href="${escapeHtml(o.download_url_1)}" target="_blank" download class="btn" title="Download Version 1"><i class="fa-solid fa-download"></i> V1</a>` : ""}
                             ${o.download_url_2 ? `<a href="${escapeHtml(o.download_url_2)}" target="_blank" download class="btn" title="Download Version 2"><i class="fa-solid fa-download"></i> V2</a>` : ""}
+                            ${o.customer_email ? `<button type="button" class="btn ${isPaid ? "btn-primary" : ""}" title="${isPaid ? "Send thank-you e-mail with download links" : "Send reminder e-mail to complete the order (£2.99)"}" onclick='sendOrderEmail(${JSON.stringify(o.session_id)}, ${isPaid}, this)'><i class="fa-solid fa-envelope"></i> ${isPaid ? "Thank-you" : "Reminder"}</button>` : ""}
                         </td>
                     </tr>
                 `;

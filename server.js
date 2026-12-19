@@ -1786,6 +1786,111 @@ async function sendMusicReadyEmailIfEligible(sessionId, baseUrl, force = false) 
     }
 }
 
+const STYLE_DISPLAY_NAMES = {
+    "Modern emotional pop": "Romantic Pop",
+    "UK pop ballad": "UK Pop Ballad",
+    "Acoustic folk": "Acoustic Folk",
+    "Indie pop": "Indie Pop",
+    "R&B": "R&B & Soul",
+    "Piano cinematic": "Piano Ballad",
+    "Rock": "Soft Rock",
+    "Lo-fi emotional": "Chill Lo-Fi",
+};
+
+function emailShell(innerHtml) {
+    return `
+        <div style="font-family:Arial,Helvetica,sans-serif;background:#0d0d0d;color:#f5ead1;padding:32px 20px;">
+            <div style="max-width:620px;margin:0 auto;background:#171717;border:1px solid #5f4a16;border-radius:20px;padding:32px;">
+                ${innerHtml}
+                <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#c8c8c8;">If you have any questions, simply <strong>reply to this email</strong> and our team will be happy to help.</p>
+                <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#eadfbf;">With warm wishes,<br><strong>The Memory Tune team</strong></p>
+            </div>
+        </div>
+    `;
+}
+
+function buildPaidThankYouEmailHtml(session) {
+    const name = escapeHtml(session.clientName || "there");
+    const dl1 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl1)}`);
+    const dl2 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl2)}`);
+    const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
+    return emailShell(`
+        <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
+        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">Thank you for your order 💛</h1>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#eadfbf;">It was a pleasure to turn your story into music. Your two full-length songs are ready to download below.</p>
+        <div style="background:#f7f7f7;padding:24px;border-radius:12px;color:#333333;margin:0 0 24px;">
+            <h3 style="margin:0 0 16px;font-size:18px;color:#111111;">Download your songs</h3>
+            <p style="margin:0 0 12px;font-size:15px;">🎵 <strong>Version 1:</strong> <a href="${dl1}" style="color:#0056b3;font-weight:bold;text-decoration:none;">Download Version 1</a></p>
+            <p style="margin:0 0 20px;font-size:15px;">🎵 <strong>Version 2:</strong> <a href="${dl2}" style="color:#0056b3;font-weight:bold;text-decoration:none;">Download Version 2</a></p>
+            <p style="margin:0;font-size:14px;line-height:1.5;"><strong>Please note:</strong> your download links stay available for around 14 days, so do save your songs to your device soon.</p>
+        </div>
+        <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also find your songs at any time here:</p>
+        <p style="margin:0;"><strong><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;">Open My Songs</a></strong></p>
+    `);
+}
+
+function buildPendingReminderEmailHtml(session) {
+    const name = escapeHtml(session.clientName || "there");
+    const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
+    return emailShell(`
+        <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
+        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">Your songs are ready and waiting 🎶</h1>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#eadfbf;">We created two personalised versions of your song, and they are ready for you to enjoy. For just <strong style="color:#ffd54d;">£2.99</strong>, you can unlock both full-length songs in high quality and download them to keep.</p>
+        <p style="margin:0 0 28px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:30px;">Complete my order</a></p>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#c8c8c8;">Or copy this link into your browser:</p>
+        <p style="margin:0;font-size:14px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
+    `);
+}
+
+app.post("/api/admin/orders/send-email", requireAdminAuth, async (req, res) => {
+    try {
+        if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+            return res.status(400).json({ error: "E-mail sending is not configured (RESEND_API_KEY / RESEND_FROM_EMAIL)." });
+        }
+        const sessionId = String(req.body?.session_id || "").trim();
+        if (!sessionId) return res.status(400).json({ error: "session_id is required." });
+
+        const session = {
+            ...(orderReports.get(sessionId) || {}),
+            ...(getTempMusicSession(sessionId) || {}),
+            ...(getPaidMusicSession(sessionId) || {}),
+            sessionId,
+        };
+        const isPaid = Boolean(session.paid || paidSessions.get(sessionId)?.paid);
+
+        if (!isValidEmailAddress(session.customerEmail)) {
+            return res.status(400).json({ error: "This order has no valid customer e-mail." });
+        }
+        if (!session.downloadUrl1 || !session.downloadUrl2) {
+            return res.status(400).json({ error: "The songs for this order are not available (not generated or expired)." });
+        }
+
+        const to = normalizeEmailAddress(session.customerEmail);
+        const subject = isPaid
+            ? "Thank you for your order – your Memory Tune songs are ready to download 🎶"
+            : "Your Memory Tune songs are ready – unlock them for just £2.99 🎵";
+        const html = isPaid ? buildPaidThankYouEmailHtml(session) : buildPendingReminderEmailHtml(session);
+
+        const response = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({ from: RESEND_FROM_EMAIL, to: [to], reply_to: RESEND_REPLY_TO_EMAIL || undefined, subject, html }),
+        });
+        if (!response.ok) {
+            const errorText = await response.text().catch(() => "");
+            return res.status(502).json({ error: errorText || "Resend rejected the e-mail." });
+        }
+
+        const mark = { adminEmailSentAt: new Date().toISOString(), adminEmailKind: isPaid ? "thank_you" : "reminder" };
+        upsertTempMusicSession(sessionId, mark);
+        if (isPaid) upsertPaidMusicSession(sessionId, mark);
+
+        return res.json({ ok: true, kind: mark.adminEmailKind, to });
+    } catch (error) {
+        return res.status(500).json({ error: error.message || "Could not send e-mail." });
+    }
+});
+
 function buildSunoVoiceDirectives(voiceGender, style) {
     const normalizedVoiceGender = normalizeVoiceGender(voiceGender);
     if (!normalizedVoiceGender) {
@@ -1991,7 +2096,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
                 customerPhone: normalizedPhone,
                 customerEmail: normalizedEmail,
                 occasion,
-                style: baseStyle,
+                style: STYLE_DISPLAY_NAMES[musicStyle] || musicStyle || baseStyle,
                 voiceGender: normalizedVoiceGender || "female",
                 lyrics,
             });
@@ -2079,6 +2184,17 @@ app.get("/api/music/status", async (req, res) => {
         const sessionId = req.query.session_id || "";
         const paidSession = sessionId ? (getPaidMusicSession(sessionId) || getTempMusicSession(sessionId)) : null;
         const isPaid = Boolean(paidSession?.paid);
+
+        // Persist the real audio URL in the session so paid customers can download (My Songs + e-mails)
+        if (sessionId && actualAudioUrl) {
+            const urlPayload = parsed.index === 0
+                ? { downloadUrl1: actualAudioUrl, conversionId1: conversionId }
+                : { downloadUrl2: actualAudioUrl, conversionId2: conversionId };
+            upsertTempMusicSession(sessionId, urlPayload);
+            if (getPaidMusicSession(sessionId)?.paid) {
+                upsertPaidMusicSession(sessionId, urlPayload);
+            }
+        }
 
         // ALWAYS mask the actual Suno URL via proxy to prevent direct download bypassing.
         const proxiedAudioUrl = actualAudioUrl ? `/api/music/proxy-preview?conversion_id=${encodeURIComponent(conversionId)}&session_id=${encodeURIComponent(sessionId)}` : "";
