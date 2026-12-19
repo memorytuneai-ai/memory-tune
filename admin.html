@@ -721,9 +721,10 @@
             if (o.download_url_1 || o.preview_url_1) {
                 const u1 = o.download_url_1 || o.preview_url_1 || "";
                 const u2 = o.download_url_2 || o.preview_url_2 || "";
+                const streamUrl = (u) => u.includes("/api/download?") ? `${u}&inline=1` : u;
                 audioBox.hidden = false;
-                a1.src = u1;
-                a2.src = u2;
+                a1.src = u1 ? streamUrl(u1) : "";
+                a2.src = u2 ? streamUrl(u2) : "";
                 dl1.href = u1; dl1.hidden = !u1;
                 dl2.href = u2; dl2.hidden = !u2;
             } else {

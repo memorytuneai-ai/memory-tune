@@ -279,7 +279,8 @@ app.get("/api/download", async (req, res) => {
         const safeFilename = filename.includes('.') ? filename
             : filename + (contentType.includes("mp4") || contentType.includes("video") ? ".mp4" : ".mp3");
         
-        res.setHeader("Content-Disposition", `attachment; filename="${safeFilename}"`);
+        const isInline = req.query.inline === "1";
+        res.setHeader("Content-Disposition", `${isInline ? "inline" : "attachment"}; filename="${safeFilename}"`);
         res.setHeader("Content-Type", contentType);
         
         if (response.body) {
