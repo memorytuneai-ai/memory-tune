@@ -738,6 +738,27 @@ async function resolveSessionIdentifiers(sessionId, customerKey, customerPhone) 
     return { customerKey, customerPhone };
 }
 
+function shortStyle(style) {
+    const s = String(style || "").trim();
+    if (!s) return "Style not provided";
+    if (s.length <= 40) return s;
+    const map = [
+        ["Romantic contemporary pop", "Romantic Pop"],
+        ["Modern British pop ballad", "UK Pop Ballad"],
+        ["Contemporary acoustic folk", "Acoustic Folk"],
+        ["Modern indie pop", "Indie Pop"],
+        ["Contemporary R&B", "R&B & Soul"],
+        ["Emotional piano-driven ballad", "Piano Ballad"],
+        ["Melodic soft rock", "Soft Rock"],
+        ["Chill lo-fi", "Chill Lo-Fi"],
+        ["Pop romântico contemporâneo", "Romantic Pop"],
+        ["Folk acústico contemporâneo", "Acoustic Folk"],
+        ["Lo-fi relaxante", "Chill Lo-Fi"],
+    ];
+    const hit = map.find(([p]) => s.toLowerCase().startsWith(p.toLowerCase()));
+    return hit ? hit[1] : s.slice(0, 32) + "…";
+}
+
 function renderLibraryItem(item) {
     const statusClass = item.paid ? "is-paid" : "is-pending";
     const statusLabel = item.paid ? "Payment approved" : "Payment pending";
@@ -781,7 +802,7 @@ function renderLibraryItem(item) {
             <div class="library-meta">
                 <span><i class="fa-regular fa-calendar"></i> ${formatDate(item.created_at || item.updated_at)}</span>
                 <span><i class="fa-solid fa-music"></i> ${escapeHtml(item.occasion) || "Special occasion"}</span>
-                <span><i class="fa-solid fa-wave-square"></i> ${escapeHtml(item.style) || "Style not provided"}</span>
+                <span><i class="fa-solid fa-wave-square"></i> ${escapeHtml(shortStyle(item.style))}</span>
                 <span><i class="fa-solid fa-microphone-lines"></i> Voice ${normalizeVoiceGender(item.voice_gender)}</span>
             </div>
             <div class="library-audios">
