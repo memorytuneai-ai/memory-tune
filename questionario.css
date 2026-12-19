@@ -831,6 +831,9 @@ body.stepper-body {
     padding: 24px;
     backdrop-filter: blur(8px);
 }
+.lyrics-loading-overlay[hidden] {
+    display: none !important;
+}
 
 .loading-animation-container {
     text-align: center;
