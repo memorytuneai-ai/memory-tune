@@ -844,16 +844,19 @@ function bindLibraryActions() {
 
         button?.addEventListener("click", async () => {
             const item = currentLibraryItems.find((entry) => entry.session_id === sessionId);
-            if (!item) return;
+            if (!item || item.paid) return;
 
+            const originalText = button.textContent;
             button.disabled = true;
+            button.textContent = "Redirecting to checkout...";
             try {
-                if (item.paid) return;
                 setLibraryStatus("Redirecting you to the secure card checkout...");
                 await startStripeCheckoutForLibraryItem(sessionId);
             } catch (error) {
-                setLibraryStatus(error.message || "We could not continue the payment.", true);
-            } finally {
+                const msg = error.message || "We could not continue the payment.";
+                setLibraryStatus(msg, true);
+                alert(msg);
+                button.textContent = originalText;
                 button.disabled = false;
             }
         });
