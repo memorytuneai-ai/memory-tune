@@ -1115,6 +1115,7 @@ function serializeOrderReport(order) {
         occasion: order.occasion || "",
         style: order.style || "",
         voice_gender: order.voiceGender || "",
+        lyrics: order.lyrics || getPaidMusicSession(order.sessionId)?.lyrics || getTempMusicSession(order.sessionId)?.lyrics || "",
         customer_key: order.customerKey || "",
         payment_id: order.paymentId || "",
         payment_status: order.paymentStatus || "",
