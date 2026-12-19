@@ -87,6 +87,7 @@
         .price-main { font-size: 2rem !important; }
         .price-subtext { font-size: 0.72rem !important; margin-bottom: 10px !important; }
         .checkout-guarantees { margin-top: 8px !important; font-size: 0.68rem !important; }
+        [hidden] { display: none !important; }
     </style>
 </head>
 
@@ -126,7 +127,7 @@
             </div>
 
             <div class="dual-players-grid">
-                <div class="compact-player-card" id="playerCard1">
+                <div class="compact-player-card" id="playerCard1" hidden>
                     <button type="button" class="compact-play-btn" id="playBtn1" disabled aria-label="Play Track 1">
                         <i class="fa-solid fa-play"></i>
                     </button>
@@ -146,7 +147,7 @@
                     </div>
                 </div>
 
-                <div class="compact-player-card" id="playerCard2">
+                <div class="compact-player-card" id="playerCard2" hidden>
                     <button type="button" class="compact-play-btn" id="playBtn2" disabled aria-label="Play Track 2">
                         <i class="fa-solid fa-play"></i>
                     </button>
@@ -168,7 +169,7 @@
             </div>
 
             <!-- Unlock Offer Card (£2.99) -->
-            <div class="master-checkout-box" id="unlockBox" style="margin-top: 28px;">
+            <div class="master-checkout-box" id="unlockBox" hidden style="margin-top: 28px;">
                 <div class="pricing-display-group">
                     <span class="price-main" style="color: #e09f67;">£2.99</span>
                 </div>
@@ -208,7 +209,9 @@
 
             audioEl.src = audioUrl;
             playBtn.disabled = false;
+            playerCard.hidden = false;
             playerCard.classList.add("is-ready");
+            document.getElementById("unlockBox").hidden = false;
 
             playBtn.onclick = () => {
                 const otherNum = versionNum === 1 ? 2 : 1;
