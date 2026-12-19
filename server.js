@@ -249,6 +249,12 @@ const DOWNLOAD_PROXY_ALLOWED_DOMAINS = [
     "storage.googleapis.com",
     "cdn.kie.ai",
     "files.kie.ai",
+    "aiquickdraw.com",
+    "tempfile.aiquickdraw.com",
+    "api.box",
+    "musicfile.api.box",
+    "suno.ai",
+    "kie.ai",
 ];
 
 app.get("/api/download", async (req, res) => {
@@ -264,7 +270,8 @@ app.get("/api/download", async (req, res) => {
             (domain) => parsedUrl.hostname === domain || parsedUrl.hostname.endsWith("." + domain)
         );
         if (!isAllowed) {
-            return res.status(403).send("Domain not allowed.");
+            console.warn("[/api/download] Blocked domain:", parsedUrl.hostname, "for url:", fileUrl);
+            return res.status(403).send(`Domain not allowed: ${parsedUrl.hostname}`);
         }
         const response = await fetch(fileUrl);
         if (!response.ok) {
