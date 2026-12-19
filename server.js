@@ -1972,7 +1972,9 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
             title: buildSunoTitle({ occasion, style }).slice(0, 80),
             style: String(style || "").slice(0, 1000),
             lyrics: String(sanitizedLyrics || "").slice(0, 5000),
-            variety: 3,
+            variety: 4,
+            weirdness_constraint: 0.55,
+            style_weight: 0.55,
         };
 
         if (normalizedVoiceGender && !makeInstrumental) {
@@ -2026,36 +2028,10 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
             return res.status(502).json({ error: "Kie AI did not return a valid taskId." });
         }
 
-        // Version 2: separate task with a deliberately different arrangement so the two versions sound distinct.
-        let variantId2 = buildSunoVariantId(taskId, 1);
-        try {
-            const altStyle = (String(style || "") + " Alternative arrangement: noticeably different tempo, different lead instrument and a distinct vocal delivery and melody from a typical version of this style.").slice(0, 1000);
-            const altPayload = {
-                model: "ai-music-api/generate",
-                callBackUrl: callbackUrl,
-                input: { ...inputPayload, style: altStyle, variety: 4, title: (inputPayload.title + " B").slice(0, 80) },
-            };
-            const altResponse = await fetch("https://api.kie.ai/api/v1/jobs/createTask", {
-                method: "POST",
-                headers: {
-                    Authorization: "Bearer " + KIE_SUNO_API_KEY,
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(altPayload),
-            });
-            const altData = await altResponse.json();
-            const altTaskId = altData?.data?.taskId || altData?.taskId;
-            if (altResponse.ok && altData?.code === 200 && altTaskId) {
-                variantId2 = buildSunoVariantId(altTaskId, 0);
-            }
-        } catch (altError) {
-            console.error("Alt version task failed, falling back to second track of main task", altError);
-        }
-
         return res.json({
             task_id: taskId,
             conversion_id_1: buildSunoVariantId(taskId, 0),
-            conversion_id_2: variantId2,
+            conversion_id_2: buildSunoVariantId(taskId, 1),
             eta: data?.data?.estimatedTime || data?.estimatedTime || 180,
             credits_remaining: testMode || whitelisted || hasPaidGeneration ? null : getPreviewCreditWallet(normalizedPhone).credits,
             preview_access: previewAccess || hasPaidGeneration || testMode || whitelisted,
