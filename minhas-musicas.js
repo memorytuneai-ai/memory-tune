@@ -973,7 +973,7 @@ async function pollVideoStatus(sessionId, version, videoTaskId, btnElement) {
 }
 
 function printLyricsPdf(item) {
-    const printWindow = window.open("", "_blank", "width=800,height=900");
+    const printWindow = window.open("", "_blank", "width=820,height=980");
     if (!printWindow) {
         alert("Please allow popups to download your lyrics PDF.");
         return;
@@ -982,103 +982,147 @@ function printLyricsPdf(item) {
     const title = escapeHtml(item.title || "Personalised Song");
     const occasion = escapeHtml(item.occasion || "Special Occasion");
     const clientName = escapeHtml(item.client_name || "");
+    const style = escapeHtml(shortStyle(item.style));
     const date = formatDate(item.created_at || new Date().toISOString());
+    const logoUrl = `${window.location.origin}/logo.png`;
+
     const lyricsHtml = (item.lyrics || "")
         .split("\n")
         .map((line) => {
             const trimmed = line.trim();
+            if (!trimmed) return `<div style="height:6px;"></div>`;
             if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-                return `<h3 style="color: #b87333; margin: 20px 0 6px; font-size: 1.15rem; letter-spacing: 0.05em; text-transform: uppercase;">${escapeHtml(trimmed)}</h3>`;
+                return `<h3 class="section-label">${escapeHtml(trimmed.slice(1, -1))}</h3>`;
             }
-            return `<p style="margin: 4px 0; line-height: 1.6; font-size: 1.05rem;">${escapeHtml(trimmed)}</p>`;
+            return `<p class="lyric-line">${escapeHtml(trimmed)}</p>`;
         })
         .join("");
 
     printWindow.document.write(`
         <!DOCTYPE html>
-        <html>
+        <html lang="en-GB">
         <head>
-            <title>${title} - Lyrics - Memory Tune</title>
+            <meta charset="UTF-8">
+            <title>${title} - Memory Tune</title>
             <link rel="preconnect" href="https://fonts.googleapis.com">
-            <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+            <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
             <style>
-                @page { size: A4; margin: 18mm; }
+                @page { size: A4; margin: 10mm; }
+                * { box-sizing: border-box; }
                 body {
                     font-family: 'Cormorant Garamond', Georgia, serif;
-                    background: #fff;
-                    color: #1a1a1a;
-                    padding: 30px;
+                    background: #f5efe6;
+                    color: #1f1916;
                     margin: 0;
+                    padding: 16px;
+                    -webkit-print-color-adjust: exact;
+                    print-color-adjust: exact;
                 }
-                .container {
-                    max-width: 680px;
+                .outer-frame {
+                    max-width: 720px;
                     margin: 0 auto;
-                    border: 2px solid #e0c8b3;
-                    border-radius: 12px;
-                    padding: 40px;
-                    box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+                    background: #fdfbf7;
+                    border: 2px solid #c9a270;
+                    padding: 8px;
                 }
-                .header {
+                .inner-frame {
+                    border: 1px solid #e2cfa9;
+                    padding: 26px 36px 22px;
                     text-align: center;
-                    border-bottom: 1px solid #eee;
-                    padding-bottom: 24px;
-                    margin-bottom: 24px;
                 }
-                .brand {
+                .logo-img {
+                    height: 62px;
+                    width: auto;
+                    object-fit: contain;
+                    margin-bottom: 6px;
+                }
+                .brand-kicker {
                     font-family: 'Manrope', sans-serif;
-                    font-size: 12px;
-                    letter-spacing: 0.2em;
-                    color: #b87333;
-                    font-weight: 700;
+                    font-size: 9px;
+                    letter-spacing: 0.24em;
                     text-transform: uppercase;
+                    color: #9e6b3b;
+                    font-weight: 700;
+                    margin-bottom: 8px;
                 }
                 h1 {
-                    font-size: 32px;
-                    margin: 8px 0 4px;
-                    color: #222;
-                    font-weight: 600;
+                    font-size: 28px;
+                    line-height: 1.15;
+                    margin: 0 0 6px;
+                    color: #1f1916;
+                    font-weight: 700;
                 }
                 .meta {
-                    font-size: 14px;
-                    color: #777;
                     font-family: 'Manrope', sans-serif;
+                    font-size: 10.5px;
+                    color: #7c6f64;
+                    letter-spacing: 0.04em;
+                }
+                .divider {
+                    width: 80px;
+                    height: 1px;
+                    background: #c9a270;
+                    margin: 14px auto 16px;
                 }
                 .lyrics-body {
-                    margin: 20px 0;
                     text-align: center;
+                }
+                .section-label {
+                    font-family: 'Manrope', sans-serif;
+                    font-size: 9px;
+                    letter-spacing: 0.18em;
+                    text-transform: uppercase;
+                    color: #9e6b3b;
+                    font-weight: 700;
+                    margin: 12px 0 3px;
+                }
+                .lyric-line {
+                    margin: 1.5px 0;
+                    font-size: 13.5px;
+                    line-height: 1.38;
+                    color: #2c241e;
+                    font-weight: 500;
                 }
                 .footer {
-                    margin-top: 36px;
-                    padding-top: 20px;
-                    border-top: 1px solid #eee;
-                    text-align: center;
+                    margin-top: 20px;
+                    padding-top: 12px;
+                    border-top: 1px solid #eadcc2;
                     font-family: 'Manrope', sans-serif;
-                    font-size: 11px;
-                    color: #999;
+                    font-size: 10px;
+                    color: #8c7b6b;
+                }
+                .footer a {
+                    color: #9e6b3b;
+                    font-weight: 700;
+                    text-decoration: none;
+                    letter-spacing: 0.06em;
                 }
                 @media print {
-                    body { padding: 0; }
-                    .container { border: 1px solid #ddd; box-shadow: none; }
+                    body { background: #fff; padding: 0; }
+                    .outer-frame { max-width: 100%; border-color: #c9a270; }
                 }
             </style>
         </head>
         <body>
-            <div class="container">
-                <div class="header">
-                    <div class="brand">Memory Tune &bull; Personalised Song</div>
+            <div class="outer-frame">
+                <div class="inner-frame">
+                    <img src="${logoUrl}" alt="Memory Tune" class="logo-img" onerror="this.style.display='none'">
+                    <div class="brand-kicker">Personalised Song Certificate</div>
                     <h1>${title}</h1>
-                    <div class="meta">${occasion} ${clientName ? '&bull; For ' + clientName : ''} &bull; ${date}</div>
-                </div>
-                <div class="lyrics-body">
-                    ${lyricsHtml}
-                </div>
-                <div class="footer">
-                    Created with love by Memory Tune &bull; memorytune.co.uk
+                    <div class="meta">${occasion}${style ? " &bull; " + style : ""}${clientName ? " &bull; For " + clientName : ""} &bull; ${date}</div>
+                    <div class="divider"></div>
+                    <div class="lyrics-body">
+                        ${lyricsHtml}
+                    </div>
+                    <div class="footer">
+                        Crafted with love by <strong>Memory Tune</strong><br>
+                        <a href="https://memorytune.co.uk">https://memorytune.co.uk</a>
+                    </div>
                 </div>
             </div>
             <script>
                 window.onload = function() {
-                    window.print();
+                    setTimeout(function() { window.print(); }, 250);
                 };
             </script>
         </body>
