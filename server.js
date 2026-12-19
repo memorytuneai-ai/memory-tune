@@ -1972,6 +1972,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
             title: buildSunoTitle({ occasion, style }).slice(0, 80),
             style: String(style || "").slice(0, 1000),
             lyrics: String(sanitizedLyrics || "").slice(0, 5000),
+            variety: 3,
         };
 
         if (normalizedVoiceGender && !makeInstrumental) {
