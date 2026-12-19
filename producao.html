@@ -88,6 +88,54 @@
         .price-subtext { font-size: 0.72rem !important; margin-bottom: 10px !important; }
         .checkout-guarantees { margin-top: 8px !important; font-size: 0.68rem !important; }
         [hidden] { display: none !important; }
+
+        /* Studio Equalizer & Waiting Experience */
+        .studio-eq {
+            display: inline-flex;
+            align-items: flex-end;
+            gap: 3px;
+            height: 18px;
+            margin-right: 8px;
+        }
+        .studio-eq span {
+            width: 3px;
+            background: #e09f67;
+            border-radius: 2px;
+            animation: eqBounce 1s ease-in-out infinite;
+        }
+        .studio-eq span:nth-child(1) { height: 6px; animation-delay: 0s; }
+        .studio-eq span:nth-child(2) { height: 14px; animation-delay: 0.15s; }
+        .studio-eq span:nth-child(3) { height: 10px; animation-delay: 0.3s; }
+        .studio-eq span:nth-child(4) { height: 16px; animation-delay: 0.45s; }
+        .studio-eq span:nth-child(5) { height: 8px; animation-delay: 0.6s; }
+        @keyframes eqBounce {
+            0%, 100% { transform: scaleY(0.45); opacity: 0.7; }
+            50% { transform: scaleY(1.1); opacity: 1; }
+        }
+        .waiting-lyrics-card {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px dashed rgba(224, 159, 103, 0.28);
+            border-radius: 12px;
+            padding: 14px 16px;
+            margin-top: 12px;
+            text-align: center;
+        }
+        .waiting-lyrics-label {
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #e09f67;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+        .waiting-lyrics-snippet {
+            font-size: 0.82rem;
+            color: #a0a0a0;
+            line-height: 1.5;
+            white-space: pre-line;
+            max-height: 110px;
+            overflow: hidden;
+        }
     </style>
 </head>
 
@@ -118,12 +166,20 @@
 
             <div class="production-status-box">
                 <div class="production-text-wrap">
-                    <strong id="productionStatusText">Rendering your 2 unique versions in the studio...</strong>
+                    <strong id="productionStatusText" style="display:flex; align-items:center;">
+                        <span class="studio-eq" id="studioEq"><span></span><span></span><span></span><span></span><span></span></span>
+                        <span id="productionStatusLabel">Rendering your 2 unique versions in the studio...</span>
+                    </strong>
                     <span id="productionEtaText">Estimated time: ~2 minutes</span>
                 </div>
                 <div class="studio-meter-bar">
-                    <div class="studio-meter-fill" id="studioMeterFill" style="width: 30%;"></div>
+                    <div class="studio-meter-fill" id="studioMeterFill" style="width: 18%;"></div>
                 </div>
+            </div>
+
+            <div class="waiting-lyrics-card" id="waitingLyricsCard">
+                <div class="waiting-lyrics-label"><i class="fa-solid fa-microphone-lines"></i> Singing your story right now</div>
+                <div class="waiting-lyrics-snippet" id="waitingLyricsSnippet"></div>
             </div>
 
             <div class="dual-players-grid">
@@ -195,9 +251,43 @@
         const API_BASE = window.location.origin;
         const PREVIEW_LIMIT_SECONDS = 60; // 1-minute preview
 
-        const productionStatusText = document.getElementById("productionStatusText");
+        const productionStatusText = document.getElementById("productionStatusLabel");
+        const studioEq = document.getElementById("studioEq");
         const studioMeterFill = document.getElementById("studioMeterFill");
         const btnStripeCheckout = document.getElementById("btnStripeCheckout");
+        const waitingLyricsCard = document.getElementById("waitingLyricsCard");
+        const waitingLyricsSnippet = document.getElementById("waitingLyricsSnippet");
+
+        // Show customer's lyrics snippet while waiting
+        const rawSnippet = state.lyricsBlocks?.fullText || state.lyricsBlocks?.verse1 || "";
+        if (rawSnippet && waitingLyricsSnippet) {
+            waitingLyricsSnippet.textContent = rawSnippet.split("\n").slice(0, 5).join("\n");
+        } else if (waitingLyricsCard) {
+            waitingLyricsCard.hidden = true;
+        }
+
+        // Smooth studio progress & rotating messages while waiting
+        const studioMessages = [
+            "Tuning the instruments and setting the tempo...",
+            "Recording the lead vocals with your story...",
+            "Layering harmonies and emotional chords...",
+            "Mixing Version 1 & Version 2 in studio quality...",
+            "Almost ready — polishing the final audio..."
+        ];
+        let msgIdx = 0;
+        let simPct = 18;
+        const waitTimer = setInterval(() => {
+            if (state.audioUrl1 && state.audioUrl2) {
+                clearInterval(waitTimer);
+                return;
+            }
+            if (!state.audioUrl1) {
+                msgIdx = (msgIdx + 1) % studioMessages.length;
+                if (productionStatusText) productionStatusText.textContent = studioMessages[msgIdx];
+                simPct = Math.min(88, simPct + 6);
+                if (studioMeterFill) studioMeterFill.style.width = simPct + "%";
+            }
+        }, 6000);
 
         function setupPlayer(versionNum, audioUrl) {
             const audioEl = document.getElementById("audioEl" + versionNum);
@@ -212,6 +302,7 @@
             playerCard.hidden = false;
             playerCard.classList.add("is-ready");
             document.getElementById("unlockBox").hidden = false;
+            if (waitingLyricsCard) waitingLyricsCard.hidden = true;
 
             playBtn.onclick = () => {
                 const otherNum = versionNum === 1 ? 2 : 1;
