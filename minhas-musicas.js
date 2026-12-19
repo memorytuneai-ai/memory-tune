@@ -797,7 +797,7 @@ function renderLibraryItem(item) {
             <div class="library-card-actions">
                 ${paymentButton}
                 ${paidDownloadButtons}
-                <a href="/" class="btn btn-outline">Create another song</a>
+                <a href="/ocasioes" class="btn btn-outline">Create another song</a>
             </div>
         </article>
     `;
