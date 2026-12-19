@@ -8,7 +8,7 @@ const LOCAL_LIBRARY_KEY = "ss_music_library_cache";
 const CUSTOMER_LIBRARY_KEY_STORAGE = "ss_customer_library_key";
 const CUSTOMER_PHONE_STORAGE_KEY = "ss_customer_phone";
 const CURRENT_SESSION_KEY = "ss_current_music_session";
-const PREVIEW_SECONDS = 40;
+const PREVIEW_SECONDS = 60;
 let stripeCheckoutEnabled = false;
 
 function escapeHtml(str) {
