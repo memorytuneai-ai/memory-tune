@@ -1956,21 +1956,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
         const voiceDirectives = buildSunoVoiceDirectives(makeInstrumental ? "" : voiceGender, baseStyle);
         const style = voiceDirectives.style || baseStyle;
         const sanitizedLyrics = normalizeBracketSectionHeadings(lyrics, occasion);
-        const payload = {
-            prompt: sanitizedLyrics,
-            style,
-            title: buildSunoTitle({ occasion, style }),
-            customMode: true,
-            instrumental: Boolean(makeInstrumental),
-            model: KIE_SUNO_MODEL,
-            callBackUrl: callbackUrl,
-        };
-
         const normalizedVoiceGender = normalizeVoiceGender(voiceGender);
-        if (normalizedVoiceGender && !makeInstrumental) {
-            payload.vocalGender = normalizedVoiceGender === "male" ? "m" : "f";
-        }
-
         const negativeTags = [];
         if (KIE_SUNO_NEGATIVE_TAGS) {
             negativeTags.push(KIE_SUNO_NEGATIVE_TAGS);
@@ -1978,13 +1964,28 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
         if (voiceDirectives.negativeTags?.length) {
             negativeTags.push(...voiceDirectives.negativeTags);
         }
+
+        const inputPayload = {
+            custom_mode: true,
+            instrumental: Boolean(makeInstrumental),
+            model: KIE_SUNO_MODEL,
+            title: buildSunoTitle({ occasion, style }).slice(0, 80),
+            style: String(style || "").slice(0, 1000),
+            lyrics: String(sanitizedLyrics || "").slice(0, 5000),
+        };
+
+        if (normalizedVoiceGender && !makeInstrumental) {
+            inputPayload.vocal_gender = normalizedVoiceGender === "male" ? "m" : "f";
+        }
         if (negativeTags.length) {
-            payload.negativeTags = negativeTags.join(", ");
+            inputPayload.negative_tags = negativeTags.join(", ");
         }
 
-        if (outputLength) {
-            payload.extendAudio = Number(outputLength) > 180;
-        }
+        const payload = {
+            model: "ai-music-api/generate",
+            callBackUrl: callbackUrl,
+            input: inputPayload,
+        };
 
         if (sessionId) {
             upsertTempMusicSession(sessionId, {
@@ -1997,7 +1998,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
             });
         }
 
-        const response = await fetch("https://api.kie.ai/api/v1/generate", {
+        const response = await fetch("https://api.kie.ai/api/v1/jobs/createTask", {
             method: "POST",
             headers: {
                 Authorization: "Bearer " + KIE_SUNO_API_KEY,
@@ -2056,7 +2057,7 @@ app.get("/api/music/status", async (req, res) => {
         }
 
         const parsed = parseSunoVariantId(conversionId);
-        const response = await fetch("https://api.kie.ai/api/v1/generate/record-info?taskId=" + encodeURIComponent(parsed.taskId), {
+        const response = await fetch("https://api.kie.ai/api/v1/jobs/recordInfo?taskId=" + encodeURIComponent(parsed.taskId), {
             method: "GET",
             headers: {
                 Authorization: "Bearer " + KIE_SUNO_API_KEY,
@@ -2103,7 +2104,7 @@ app.get("/api/music/proxy-preview", async (req, res) => {
         if (!conversionId) return res.status(400).json({ error: "Missing conversion_id" });
 
         const parsed = parseSunoVariantId(conversionId);
-        const response = await fetch("https://api.kie.ai/api/v1/generate/record-info?taskId=" + encodeURIComponent(parsed.taskId), {
+        const response = await fetch("https://api.kie.ai/api/v1/jobs/recordInfo?taskId=" + encodeURIComponent(parsed.taskId), {
             headers: { Authorization: "Bearer " + KIE_SUNO_API_KEY }
         });
         const data = await response.json();
@@ -2226,7 +2227,7 @@ app.post("/api/music/create-video", aiRateLimit, async (req, res) => {
         const { taskId, index } = parseSunoVariantId(variantId);
         
         // Fetch the track info from Kie to get the specific audioId
-        const statusResponse = await fetch("https://api.kie.ai/api/v1/generate/record-info?taskId=" + encodeURIComponent(taskId), {
+        const statusResponse = await fetch("https://api.kie.ai/api/v1/jobs/recordInfo?taskId=" + encodeURIComponent(taskId), {
             method: "GET",
             headers: {
                 Authorization: "Bearer " + KIE_SUNO_API_KEY,
