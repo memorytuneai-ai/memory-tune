@@ -1379,6 +1379,14 @@ function buildPrompt({ occasionLabel, style, fields }) {
         promptParts.push("If it fits the story, include a delicate moment of discovery or the baby's arrival. If a name exists, use it naturally. If not, use a tender and subtle image.");
     }
 
+    const allAnswersText = Object.values(fields || {}).join(" ").toLowerCase();
+    const looksPortuguese = /[áàâãéêíóôõúç]|\b(você|voce|meu|minha|nosso|nossa|para|com|ela|ele|amor|história|historia|família|familia|coração|coracao|aniversário|aniversario|sempre|muito|quando|porque)\b/i.test(allAnswersText);
+    if (looksPortuguese) {
+        promptParts.push("MANDATORY LANGUAGE: The customer wrote their answers in PORTUGUESE. Write 100% of the lyrics in natural, everyday Brazilian Portuguese. Do NOT translate to English.");
+    } else {
+        promptParts.push("MANDATORY LANGUAGE: Detect the exact language of the customer's answers above and write 100% of the lyrics in that exact language (e.g. British English if answered in English).");
+    }
+
     return promptParts.join("\n");
 }
 function parseLyrics(text, occasionLabel) {

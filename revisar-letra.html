@@ -101,49 +101,11 @@
             <div class="step-header-box">
                 <span class="step-pill">Review & Edit Lyrics</span>
                 <h1 class="step-main-title">Your personalised lyrics are ready</h1>
-                <p class="step-desc">Edit any line directly below, ask the AI to rewrite it, or approve to choose your music style and voice.</p>
+                <p class="step-desc">Read your song below, edit any line if you wish, ask the AI to rewrite it, or approve to continue.</p>
             </div>
 
-            <div class="lyrics-blocks-container">
-                <div class="lyric-block-card">
-                    <div class="lyric-block-header">
-                        <span class="lyric-badge">[Verse 1]</span>
-                        <span class="lyric-hint">Sets the beginning of your story</span>
-                    </div>
-                    <textarea class="lyric-textarea" id="lyricBlock1" rows="3"></textarea>
-                </div>
-
-                <div class="lyric-block-card highlight-chorus">
-                    <div class="lyric-block-header">
-                        <span class="lyric-badge chorus-badge">[Chorus]</span>
-                        <span class="lyric-hint">The emotional heart of the song</span>
-                    </div>
-                    <textarea class="lyric-textarea" id="lyricBlockChorus" rows="3"></textarea>
-                </div>
-
-                <div class="lyric-block-card">
-                    <div class="lyric-block-header">
-                        <span class="lyric-badge">[Verse 2]</span>
-                        <span class="lyric-hint">Deepens details and memorable moments</span>
-                    </div>
-                    <textarea class="lyric-textarea" id="lyricBlock2" rows="3"></textarea>
-                </div>
-
-                <div class="lyric-block-card">
-                    <div class="lyric-block-header">
-                        <span class="lyric-badge">[Bridge]</span>
-                        <span class="lyric-hint">A tender transition before the climax</span>
-                    </div>
-                    <textarea class="lyric-textarea" id="lyricBlockBridge" rows="3"></textarea>
-                </div>
-
-                <div class="lyric-block-card">
-                    <div class="lyric-block-header">
-                        <span class="lyric-badge">[Final]</span>
-                        <span class="lyric-hint">A lasting closing phrase</span>
-                    </div>
-                    <textarea class="lyric-textarea" id="lyricBlockFinal" rows="3"></textarea>
-                </div>
+            <div class="lyric-block-card" style="padding: 18px; margin-bottom: 20px;">
+                <textarea class="lyric-textarea" id="fullLyricsEditor" rows="18" style="width: 100%; min-height: 360px; line-height: 1.75; font-size: 0.96rem; resize: vertical;"></textarea>
             </div>
 
             <div class="step-actions-footer">
@@ -162,34 +124,36 @@
     <script>
         window.renderFunnelStepper(3);
         const state = window.loadFunnelState();
-        const b1 = document.getElementById("lyricBlock1");
-        const bc = document.getElementById("lyricBlockChorus");
-        const b2 = document.getElementById("lyricBlock2");
-        const bb = document.getElementById("lyricBlockBridge");
-        const bf = document.getElementById("lyricBlockFinal");
+        const editor = document.getElementById("fullLyricsEditor");
         const regenOverlay = document.getElementById("regenOverlay");
 
-        function populate() {
-            b1.value = state.lyricsBlocks?.verse1 || "";
-            bc.value = state.lyricsBlocks?.chorus || "";
-            b2.value = state.lyricsBlocks?.verse2 || "";
-            bb.value = state.lyricsBlocks?.bridge || "";
-            bf.value = state.lyricsBlocks?.final || "";
+        function blocksToText(blocks) {
+            if (!blocks) return "";
+            if (blocks.fullText) return blocks.fullText;
+            return [
+                blocks.verse1 ? `[Verse 1]\n${blocks.verse1}` : "",
+                blocks.chorus ? `[Chorus]\n${blocks.chorus}` : "",
+                blocks.verse2 ? `[Verse 2]\n${blocks.verse2}` : "",
+                blocks.bridge ? `[Bridge]\n${blocks.bridge}` : "",
+                blocks.final ? `[Final]\n${blocks.final}` : ""
+            ].filter(Boolean).join("\n\n");
         }
-        populate();
 
-        [b1, bc, b2, bb, bf].forEach((el) => {
-            el.addEventListener("input", () => {
-                state.lyricsBlocks = {
-                    verse1: b1.value,
-                    chorus: bc.value,
-                    verse2: b2.value,
-                    bridge: bb.value,
-                    final: bf.value
-                };
-                window.saveFunnelState(state);
-            });
-        });
+        function saveFromEditor() {
+            const text = editor.value;
+            state.lyricsBlocks = {
+                fullText: text,
+                verse1: text,
+                chorus: "",
+                verse2: "",
+                bridge: "",
+                final: ""
+            };
+            window.saveFunnelState(state);
+        }
+
+        editor.value = blocksToText(state.lyricsBlocks);
+        editor.addEventListener("input", saveFromEditor);
 
         document.getElementById("btnRegenerate").addEventListener("click", async () => {
             regenOverlay.hidden = false;
@@ -209,22 +173,9 @@
                     throw new Error(data.error || "Could not regenerate lyrics.");
                 }
 
-                state.lyricsBlocks = { verse1: "", chorus: "", verse2: "", bridge: "", final: "" };
-                if (data.blocks?.length) {
-                    data.blocks.forEach((b) => {
-                        const h = (b.heading || "").toLowerCase();
-                        if (h.includes("verse 1") || h.includes("intro")) state.lyricsBlocks.verse1 = (state.lyricsBlocks.verse1 ? state.lyricsBlocks.verse1 + "\n\n" : "") + b.text;
-                        else if (h.includes("chorus")) { if (!state.lyricsBlocks.chorus) state.lyricsBlocks.chorus = b.text; else if (!state.lyricsBlocks.final) state.lyricsBlocks.final = b.text; }
-                        else if (h.includes("verse 2")) state.lyricsBlocks.verse2 = b.text;
-                        else if (h.includes("bridge")) state.lyricsBlocks.bridge = b.text;
-                        else if (h.includes("final") || h.includes("outro")) state.lyricsBlocks.final = b.text;
-                    });
-                } else {
-                    const p = data.text.split(/\n\s*\n/).filter(x => x.trim());
-                    state.lyricsBlocks = { verse1: p[0] || "", chorus: p[1] || "", verse2: p[2] || "", bridge: p[3] || "", final: p[4] || "" };
-                }
-                window.saveFunnelState(state);
-                populate();
+                const newText = data.text || (data.blocks || []).map(b => `[${b.heading}]\n${b.text}`).join("\n\n");
+                editor.value = newText;
+                saveFromEditor();
             } catch (err) {
                 alert(err.message);
             } finally {
@@ -233,14 +184,7 @@
         });
 
         document.getElementById("btnApproveLyrics").addEventListener("click", () => {
-            state.lyricsBlocks = {
-                verse1: b1.value,
-                chorus: bc.value,
-                verse2: b2.value,
-                bridge: bb.value,
-                final: bf.value
-            };
-            window.saveFunnelState(state);
+            saveFromEditor();
             window.trackGa("approve_lyrics", { occasion: state.occasion });
             window.location.href = "/estilo-e-voz";
         });

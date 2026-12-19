@@ -263,6 +263,7 @@
 
         function buildFullLyrics() {
             const b = state.lyricsBlocks || {};
+            if (b.fullText) return b.fullText.trim();
             return [
                 b.verse1 ? `[Verse 1]\n${b.verse1.trim()}` : "",
                 b.chorus ? `[Chorus]\n${b.chorus.trim()}` : "",
