@@ -758,17 +758,18 @@ function getOrderAmountBrl(existing = {}, payload = {}) {
     return Number.isFinite(amount) && amount > 0 ? amount : getCheckoutPriceGbp();
 }
 
-function normalizeTrafficSource(source = {}) {
+function normalizeTrafficSource(source) {
+    const s = source && typeof source === "object" ? source : {};
     return {
-        utmSource: source.utm_source || source.utmSource || "",
-        utmMedium: source.utm_medium || source.utmMedium || "",
-        utmCampaign: source.utm_campaign || source.utmCampaign || "",
-        utmContent: source.utm_content || source.utmContent || "",
-        utmTerm: source.utm_term || source.utmTerm || "",
-        gclid: source.gclid || "",
-        fbclid: source.fbclid || "",
-        landingPage: source.landing_page || source.landingPage || "",
-        capturedAt: source.captured_at || source.capturedAt || "",
+        utmSource: s.utm_source || s.utmSource || "",
+        utmMedium: s.utm_medium || s.utmMedium || "",
+        utmCampaign: s.utm_campaign || s.utmCampaign || "",
+        utmContent: s.utm_content || s.utmContent || "",
+        utmTerm: s.utm_term || s.utmTerm || "",
+        gclid: s.gclid || "",
+        fbclid: s.fbclid || "",
+        landingPage: s.landing_page || s.landingPage || "",
+        capturedAt: s.captured_at || s.capturedAt || "",
     };
 }
 

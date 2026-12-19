@@ -336,7 +336,7 @@ async function createPayment(sessionId) {
         body: JSON.stringify({
             session_id: sessionId,
             customer_key: item.customer_key || getCustomerLibraryKey(),
-            traffic_source: item.traffic_source || null,
+            traffic_source: item.traffic_source || {},
             client_name: item.client_name || "",
             customer_phone: item.customer_phone || "",
         }),
@@ -356,7 +356,7 @@ async function createStripeCheckout(sessionId) {
         body: JSON.stringify({
             session_id: sessionId,
             customer_key: item.customer_key || getCustomerLibraryKey(),
-            traffic_source: item.traffic_source || null,
+            traffic_source: item.traffic_source || {},
             client_name: item.client_name || "",
             customer_phone: item.customer_phone || "",
             customer_email: item.customer_email || "",
@@ -572,7 +572,7 @@ async function processEmbeddedPayment(sessionId, item, orderId, captureData) {
         body: JSON.stringify({
             session_id: sessionId,
             customer_key: item.customer_key || getCustomerLibraryKey(),
-            traffic_source: item.traffic_source || null,
+            traffic_source: item.traffic_source || {},
             client_name: item.client_name || "",
             customer_phone: item.customer_phone || "",
             customer_email: item.customer_email || "",
