@@ -2750,10 +2750,11 @@ app.get("/api/music-session", (req, res) => {
 app.get("/api/music-library", (req, res) => {
     let customerKey = String(req.query.customer_key || "").trim();
     let customerPhone = normalizeWhatsAppNumber(req.query.customer_phone || "");
+    let customerEmail = normalizeEmailAddress(req.query.customer_email || "");
     const sessionId = String(req.query.session_id || "").trim();
 
-    if (!customerKey && !customerPhone && !sessionId) {
-        return res.status(400).json({ error: "customer_key, customer_phone ou session_id e obrigatorio." });
+    if (!customerKey && !customerPhone && !customerEmail && !sessionId) {
+        return res.status(400).json({ error: "customer_email, customer_key, customer_phone ou session_id e obrigatorio." });
     }
 
     pruneExpiredTempMusicSessions();
@@ -2765,8 +2766,10 @@ app.get("/api/music-library", (req, res) => {
     allSessions.forEach(session => {
         if (!session) return;
         const sessionKey = String(session.customerKey || "").trim();
+        const sessionEmail = normalizeEmailAddress(session.customerEmail || "");
         if (sessionId && session.sessionId === sessionId) secureMatches.add(session);
         if (customerKey && sessionKey === customerKey && customerKey.length > 10) secureMatches.add(session);
+        if (customerEmail && sessionEmail && sessionEmail === customerEmail) secureMatches.add(session);
     });
 
     let triggeredEmail = false;

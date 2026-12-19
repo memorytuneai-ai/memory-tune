@@ -1185,28 +1185,39 @@ async function loadLibrary() {
 if (libraryRecoveryForm) {
     libraryRecoveryForm.addEventListener("submit", async (event) => {
         event.preventDefault();
-        const phone = getRequestedRecoveryPhone();
-        if (!/^\d{10,15}$/.test(phone)) {
-            setLibraryStatus("Enter the same WhatsApp number used in your order, including the country code.", true);
+        const raw = String(libraryRecoveryPhone?.value || "").trim().toLowerCase();
+        if (!raw || !raw.includes("@")) {
+            setLibraryStatus("Enter the same email address used in your order.", true);
             libraryRecoveryPhone?.focus();
             return;
         }
 
-        rememberCustomerPhone(phone);
-        setLibraryStatus("We are looking for your songs using that WhatsApp number...");
-        if (libraryRecoveryPhone) {
-            libraryRecoveryPhone.value = phone;
-        }
+        localStorage.setItem("ss_customer_email", raw);
+        setLibraryStatus("We are looking for your songs using that email address...");
 
         try {
-            await loadLibrary();
-            if (currentLibraryItems.length) {
-                setLibraryStatus("We found your songs and updated the library.");
-            } else {
-                setLibraryStatus("We have not found songs for that WhatsApp number yet. If payment just happened, please wait a little and try again.", true);
+            const response = await fetch(apiUrl(`/api/music-library?customer_email=${encodeURIComponent(raw)}`));
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.error || "Could not look up your songs.");
             }
+            const items = Array.isArray(data.items) ? data.items : [];
+            currentLibraryItems = items;
+            if (!items.length) {
+                libraryGrid.hidden = true;
+                libraryEmpty.hidden = false;
+                libraryIntro.textContent = "No songs found for that email address yet.";
+                setLibraryStatus("No songs found for " + raw + ".", true);
+                return;
+            }
+            libraryEmpty.hidden = true;
+            libraryGrid.hidden = false;
+            libraryIntro.textContent = `Showing ${items.length} song${items.length === 1 ? "" : "s"} linked to ${raw}.`;
+            libraryGrid.innerHTML = items.map(renderLibraryItem).join("");
+            setLibraryStatus("");
+            bindLibraryActions();
         } catch (error) {
-            setLibraryStatus(error.message || "We could not search for your songs right now.", true);
+            setLibraryStatus(error.message || "We could not look up your songs right now.", true);
         }
     });
 }
