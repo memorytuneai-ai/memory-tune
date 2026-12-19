@@ -6,6 +6,7 @@ const fs = require("fs");
 const path = require("path");
 const { Readable } = require("stream");
 const Stripe = require("stripe");
+const storage = require("./storage");
 
 const { promises: fsPromises } = fs;
 const writeQueue = new Map();
@@ -599,11 +600,61 @@ Não inclua explicações, notas, rótulos de IA, instruções ou qualquer texto
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function loadTempMusicSessions() {
+// ---------------------------------------------------------------------------
+// PostgreSQL persistence bridge (active only when DATABASE_URL is set).
+// Writes go to a batched, per-record queue (see storage.js); without DATABASE_URL
+// every persist*() falls through to the legacy JSON file snapshot.
+// ---------------------------------------------------------------------------
+const lastSyncedByCollection = new Map();
+
+function seedSyncCache(collection, map) {
+    const synced = new Map();
+    for (const [key, value] of map.entries()) synced.set(String(key), JSON.stringify(value));
+    lastSyncedByCollection.set(collection, synced);
+}
+
+function persistToDatabase(collection, map, key) {
+    if (!storage.enabled()) return false;
+    if (!lastSyncedByCollection.has(collection)) lastSyncedByCollection.set(collection, new Map());
+    const synced = lastSyncedByCollection.get(collection);
+
+    if (key !== undefined && key !== null && key !== "") {
+        // O(1) path: only the touched record is written
+        const value = map.get(key);
+        if (value === undefined) {
+            synced.delete(String(key));
+            storage.queueDelete(collection, key);
+        } else {
+            synced.set(String(key), JSON.stringify(value));
+            storage.queueUpsert(collection, key, value);
+        }
+        return true;
+    }
+
+    // Diff path (prune / bulk changes): write only what changed since the last sync
+    for (const [mapKey, value] of map.entries()) {
+        const serialised = JSON.stringify(value);
+        if (synced.get(String(mapKey)) !== serialised) {
+            synced.set(String(mapKey), serialised);
+            storage.queueUpsert(collection, mapKey, value);
+        }
+    }
+    for (const syncedKey of Array.from(synced.keys())) {
+        if (!map.has(syncedKey)) {
+            synced.delete(syncedKey);
+            storage.queueDelete(collection, syncedKey);
+        }
+    }
+    return true;
+}
+
+function loadTempMusicSessions(entriesOverride) {
     try {
-        if (!fs.existsSync(TEMP_MUSIC_LIBRARY_FILE)) return;
-        const raw = fs.readFileSync(TEMP_MUSIC_LIBRARY_FILE, "utf8");
-        const parsed = JSON.parse(raw);
+        let parsed = entriesOverride;
+        if (!parsed) {
+            if (!fs.existsSync(TEMP_MUSIC_LIBRARY_FILE)) return;
+            parsed = JSON.parse(fs.readFileSync(TEMP_MUSIC_LIBRARY_FILE, "utf8"));
+        }
         if (!Array.isArray(parsed)) return;
 
         parsed.forEach((entry) => {
@@ -616,11 +667,13 @@ function loadTempMusicSessions() {
     }
 }
 
-function loadPaidMusicSessions() {
+function loadPaidMusicSessions(entriesOverride) {
     try {
-        if (!fs.existsSync(PAID_MUSIC_LIBRARY_FILE)) return;
-        const raw = fs.readFileSync(PAID_MUSIC_LIBRARY_FILE, "utf8");
-        const parsed = JSON.parse(raw);
+        let parsed = entriesOverride;
+        if (!parsed) {
+            if (!fs.existsSync(PAID_MUSIC_LIBRARY_FILE)) return;
+            parsed = JSON.parse(fs.readFileSync(PAID_MUSIC_LIBRARY_FILE, "utf8"));
+        }
         if (!Array.isArray(parsed)) return;
 
         parsed.forEach((entry) => {
@@ -642,7 +695,8 @@ function loadPaidMusicSessions() {
     }
 }
 
-function persistTempMusicSessions() {
+function persistTempMusicSessions(key) {
+    if (persistToDatabase("temp_sessions", tempMusicSessions, key)) return;
     try {
         const payload = JSON.stringify(Array.from(tempMusicSessions.values()), null, 2);
         asyncWriteJson(TEMP_MUSIC_LIBRARY_FILE, payload);
@@ -651,7 +705,8 @@ function persistTempMusicSessions() {
     }
 }
 
-function persistPaidMusicSessions() {
+function persistPaidMusicSessions(key) {
+    if (persistToDatabase("paid_sessions", paidMusicSessions, key)) return;
     try {
         const payload = JSON.stringify(Array.from(paidMusicSessions.values()), null, 2);
         asyncWriteJson(PAID_MUSIC_LIBRARY_FILE, payload);
@@ -660,11 +715,13 @@ function persistPaidMusicSessions() {
     }
 }
 
-function loadPreviewCreditWallets() {
+function loadPreviewCreditWallets(entriesOverride) {
     try {
-        if (!fs.existsSync(PREVIEW_CREDIT_WALLETS_FILE)) return;
-        const raw = fs.readFileSync(PREVIEW_CREDIT_WALLETS_FILE, "utf8");
-        const parsed = JSON.parse(raw);
+        let parsed = entriesOverride;
+        if (!parsed) {
+            if (!fs.existsSync(PREVIEW_CREDIT_WALLETS_FILE)) return;
+            parsed = JSON.parse(fs.readFileSync(PREVIEW_CREDIT_WALLETS_FILE, "utf8"));
+        }
         if (!Array.isArray(parsed)) return;
 
         parsed.forEach((entry) => {
@@ -684,7 +741,8 @@ function loadPreviewCreditWallets() {
     }
 }
 
-function persistPreviewCreditWallets() {
+function persistPreviewCreditWallets(key) {
+    if (persistToDatabase("credit_wallets", previewCreditWallets, key)) return;
     try {
         const payload = JSON.stringify(Array.from(previewCreditWallets.values()), null, 2);
         asyncWriteJson(PREVIEW_CREDIT_WALLETS_FILE, payload);
@@ -693,11 +751,13 @@ function persistPreviewCreditWallets() {
     }
 }
 
-function loadOrderReports() {
+function loadOrderReports(entriesOverride) {
     try {
-        if (!fs.existsSync(ORDER_REPORT_FILE)) return;
-        const raw = fs.readFileSync(ORDER_REPORT_FILE, "utf8");
-        const parsed = JSON.parse(raw);
+        let parsed = entriesOverride;
+        if (!parsed) {
+            if (!fs.existsSync(ORDER_REPORT_FILE)) return;
+            parsed = JSON.parse(fs.readFileSync(ORDER_REPORT_FILE, "utf8"));
+        }
         if (!Array.isArray(parsed)) return;
 
         parsed.forEach((entry) => {
@@ -709,7 +769,8 @@ function loadOrderReports() {
     }
 }
 
-function persistOrderReports() {
+function persistOrderReports(key) {
+    if (persistToDatabase("order_reports", orderReports, key)) return;
     try {
         const payload = JSON.stringify(Array.from(orderReports.values()), null, 2);
         asyncWriteJson(ORDER_REPORT_FILE, payload);
@@ -718,11 +779,13 @@ function persistOrderReports() {
     }
 }
 
-function loadDynamicCoupons() {
+function loadDynamicCoupons(entriesOverride) {
     try {
-        if (!fs.existsSync(DYNAMIC_COUPONS_FILE)) return;
-        const raw = fs.readFileSync(DYNAMIC_COUPONS_FILE, "utf8");
-        const parsed = JSON.parse(raw);
+        let parsed = entriesOverride;
+        if (!parsed) {
+            if (!fs.existsSync(DYNAMIC_COUPONS_FILE)) return;
+            parsed = JSON.parse(fs.readFileSync(DYNAMIC_COUPONS_FILE, "utf8"));
+        }
         if (!Array.isArray(parsed)) return;
 
         parsed.forEach((entry) => {
@@ -734,7 +797,8 @@ function loadDynamicCoupons() {
     }
 }
 
-function persistDynamicCoupons() {
+function persistDynamicCoupons(key) {
+    if (persistToDatabase("coupons", dynamicCoupons, key)) return;
     try {
         const payload = JSON.stringify(Array.from(dynamicCoupons.values()), null, 2);
         asyncWriteJson(DYNAMIC_COUPONS_FILE, payload);
@@ -749,7 +813,7 @@ function upsertDynamicCoupon(code, payload = {}) {
     const current = dynamicCoupons.get(upperCode) || { code: upperCode };
     const updated = { ...current, ...payload };
     dynamicCoupons.set(upperCode, updated);
-    persistDynamicCoupons();
+    persistDynamicCoupons(upperCode);
     return updated;
 }
 
@@ -816,7 +880,7 @@ function upsertOrderReport(sessionId, payload = {}, options = {}) {
     };
 
     orderReports.set(sessionId, next);
-    persistOrderReports();
+    persistOrderReports(sessionId);
     if (!options.skipSync) {
         syncOrderReportToGoogleSheets(next);
     }
@@ -892,7 +956,7 @@ function getPreviewCreditWallet(phone) {
         updatedAt: nowIso,
     };
     previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets();
+    persistPreviewCreditWallets(phone);
     return wallet;
 }
 
@@ -907,7 +971,7 @@ function consumePreviewCredit(phone) {
     wallet.lastGeneratedAt = new Date().toISOString();
     wallet.updatedAt = wallet.lastGeneratedAt;
     previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets();
+    persistPreviewCreditWallets(phone);
     return { ok: true, credits: wallet.credits };
 }
 
@@ -917,7 +981,7 @@ function refundPreviewCredit(phone) {
     wallet.credits += 1;
     wallet.updatedAt = new Date().toISOString();
     previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets();
+    persistPreviewCreditWallets(phone);
 }
 
 function rewardPreviewCredit(phone) {
@@ -927,7 +991,7 @@ function rewardPreviewCredit(phone) {
     wallet.paidPurchases += 1;
     wallet.updatedAt = new Date().toISOString();
     previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets();
+    persistPreviewCreditWallets(phone);
     return wallet;
 }
 
@@ -972,7 +1036,7 @@ function upsertTempMusicSession(sessionId, payload = {}) {
     };
 
     tempMusicSessions.set(sessionId, nextSession);
-    persistTempMusicSessions();
+    persistTempMusicSessions(sessionId);
     upsertOrderReportFromSession(nextSession);
     return nextSession;
 }
@@ -1003,7 +1067,7 @@ function upsertPaidMusicSession(sessionId, payload = {}) {
     };
 
     paidMusicSessions.set(sessionId, nextSession);
-    persistPaidMusicSessions();
+    persistPaidMusicSessions(sessionId);
     upsertOrderReportFromSession(nextSession);
     return nextSession;
 }
@@ -1025,7 +1089,7 @@ function markPaidGenerationUsed(sessionId) {
             paidGenerationUsed: true,
             updatedAt: new Date().toISOString(),
         });
-        persistTempMusicSessions();
+        persistTempMusicSessions(sessionId);
     }
 
     const permanentSession = paidMusicSessions.get(sessionId);
@@ -1035,7 +1099,7 @@ function markPaidGenerationUsed(sessionId) {
             paidGenerationUsed: true,
             updatedAt: new Date().toISOString(),
         });
-        persistPaidMusicSessions();
+        persistPaidMusicSessions(sessionId);
     }
 }
 
@@ -1248,11 +1312,58 @@ function buildOrdersCsv() {
     return [headers, ...rows].map((row) => row.map(csvEscape).join(";")).join("\r\n");
 }
 
-loadTempMusicSessions();
-loadPaidMusicSessions();
-loadPreviewCreditWallets();
-loadOrderReports();
-loadDynamicCoupons();
+const storageReady = (async () => {
+    if (!storage.enabled()) {
+        // Legacy mode: JSON files on disk (no DATABASE_URL configured)
+        loadTempMusicSessions();
+        loadPaidMusicSessions();
+        loadPreviewCreditWallets();
+        loadOrderReports();
+        loadDynamicCoupons();
+        return;
+    }
+
+    // PostgreSQL mode
+    await storage.init();
+    const collections = [
+        ["temp_sessions", loadTempMusicSessions, persistTempMusicSessions, tempMusicSessions],
+        ["paid_sessions", loadPaidMusicSessions, persistPaidMusicSessions, paidMusicSessions],
+        ["credit_wallets", loadPreviewCreditWallets, persistPreviewCreditWallets, previewCreditWallets],
+        ["order_reports", loadOrderReports, persistOrderReports, orderReports],
+        ["coupons", loadDynamicCoupons, persistDynamicCoupons, dynamicCoupons],
+    ];
+
+    const purged = await storage.purgeExpired(["temp_sessions", "paid_sessions"]);
+    if (purged) console.log(`[storage] purged ${purged} expired records`);
+
+    for (const [name, loader, persister, map] of collections) {
+        const rows = await storage.loadCollection(name);
+        if (rows.length) {
+            loader(rows);
+            seedSyncCache(name, map);
+        } else {
+            // First run on an empty database: import the legacy JSON files once
+            loader();
+            seedSyncCache(name, new Map());
+            if (map.size) {
+                persister();
+                console.log(`[storage] migrated ${map.size} "${name}" records from JSON files to PostgreSQL`);
+            }
+        }
+    }
+    await storage.flushNow();
+    console.log("[storage] PostgreSQL ready:", JSON.stringify({
+        temp_sessions: tempMusicSessions.size,
+        paid_sessions: paidMusicSessions.size,
+        credit_wallets: previewCreditWallets.size,
+        order_reports: orderReports.size,
+        coupons: dynamicCoupons.size,
+    }));
+
+    setInterval(() => {
+        storage.purgeExpired(["temp_sessions", "paid_sessions"]).catch((error) => console.error("[storage] purge error:", error.message));
+    }, 60 * 60 * 1000).unref();
+})();
 syncOrderReportsFromSessions({ skipSync: true });
 syncAllOrderReportsToGoogleSheets();
 pruneExpiredTempMusicSessions();
@@ -1804,6 +1915,18 @@ const STYLE_DISPLAY_NAMES = {
     "R&B": "R&B & Soul",
     "Piano cinematic": "Piano Ballad",
     "Rock": "Soft Rock",
+    "70s Arena Rock": "Rock (Queen Style)",
+    "60s British Beat": "Rock (Beatles Style)",
+    "90s Britpop": "90s Britpop (Oasis Style)",
+    "80s Synth-Pop": "80s Synth-Pop",
+    "Country": "Country",
+    "Electronic Dance": "Electronic / Dance",
+    "Smooth Jazz": "Jazz",
+    "Soulful Blues": "Blues",
+    "Lovers Rock Reggae": "Reggae / Lovers Rock",
+    "UK Afrobeats": "Afrobeats / Afroswing",
+    "Gospel Soul Choir": "Gospel / Soul Choir",
+    "Celtic Folk": "Celtic / Irish-Scottish",
     "Lo-fi emotional": "Chill Lo-Fi",
 };
 
@@ -2061,6 +2184,18 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
             "R&B": "Contemporary R&B and soul with deep grooves, rich harmonies and emotional vocal expression. Smooth electric piano, warm bass, tight rhythmic drums, subtle guitar, atmospheric keys and tasteful backing vocals. Soulful lead performance with melodic runs and dynamic phrasing. Sophisticated groove, warm analog-inspired textures and polished production.",
             "Piano cinematic": "Emotional piano-driven ballad featuring expressive lead vocals and beautiful melodic storytelling. Intimate solo piano opening, gradually building with cinematic strings, soft percussion, warm bass and atmospheric layers. Delicate verses leading into powerful, soaring choruses. Dynamic emotional progression, rich vocal performance and elegant cinematic production.",
             "Rock": "Melodic soft rock with warm electric guitars, acoustic guitar layers, organic live drums, rich bass and subtle keyboard textures. Strong expressive vocals, memorable melodies and anthemic choruses. Smooth guitar fills, tasteful instrumental passages and dynamic arrangements. Professional studio production with a warm, powerful and timeless rock sound.",
+            "70s Arena Rock": "1970s theatrical British arena rock, grand multi-layered operatic vocal harmonies, driving acoustic piano chords, soaring melodic overdriven electric guitar solos, thunderous stadium drums and dramatic dynamic builds into a triumphant, unforgettable anthem.",
+            "60s British Beat": "1960s classic British invasion pop-rock, jangly twelve-string electric guitars, melodic walking bassline, warm acoustic strumming, tight vintage drum groove, bright tambourine and rich two-part vocal harmonies. Timeless, charming and uplifting 1960s London studio warmth.",
+            "90s Britpop": "1990s anthemic British indie rock and Britpop ballad, strumming acoustic guitars layered under soaring overdriven electric guitar walls, steady live stadium drums, warm melodic bass, subtle orchestral strings and heartfelt sing-along British vocals.",
+            "80s Synth-Pop": "1980s British synth-pop, lush vintage analog synthesizer pads, bright arpeggiated synth leads, punchy gated-reverb drums, driving synth bassline and soaring emotive vocals. Nostalgic, vibrant and radio-polished 80s UK sound.",
+            "Country": "Warm modern acoustic country, sincere storytelling vocals, crisp acoustic guitar strumming, melodic pedal steel guitar, gentle fiddle accents, warm upright bass and steady organic drums. Heartfelt, authentic and uplifting studio production.",
+            "Electronic Dance": "Uplifting British melodic house and dance-pop, euphoric synthesizer chords, warm driving four-on-the-floor beat, deep melodic bass, emotive soaring vocals and shimmering atmospheric builds into an infectious, feel-good festival chorus.",
+            "Smooth Jazz": "Intimate classic vocal jazz, velvet expressive phrasing, warm upright double bass walking line, brushed snare drum swing, gentle grand piano chords and mellow tenor saxophone fills. Sophisticated, romantic London jazz club atmosphere.",
+            "Soulful Blues": "Soulful slow electric blues, raw heartfelt vocal delivery, expressive weeping blues guitar bends, warm vintage organ swells, deep steady bass groove and laid-back drum pocket. Authentic, warm and deeply emotional.",
+            "Lovers Rock Reggae": "Warm British Lovers Rock reggae, smooth soulful vocals, deep melodic one-drop bassline, crisp off-beat guitar skank, gentle Rhodes electric piano, warm horn accents and relaxed romantic London reggae groove.",
+            "UK Afrobeats": "Contemporary UK Afroswing and melodic Afrobeats, infectious syncopated log-drum and percussion groove, warm sub-bass, smooth guitar plucks, lush ambient keys and charismatic melodic vocals. Smooth, uplifting and modern London sound.",
+            "Gospel Soul Choir": "Uplifting contemporary gospel and soul ballad, powerful expressive lead vocals supported by rich multi-part gospel choir harmonies, warm grand piano, Hammond organ swells, deep bass and dynamic live drums. Deeply moving and celebratory.",
+            "Celtic Folk": "Heartfelt Celtic acoustic folk, warm fingerpicked acoustic guitar and bouzouki, expressive fiddle melodies, delicate tin whistle accents, gentle bodhran percussion and sincere storytelling vocals with rich natural harmonies.",
             "Lo-fi emotional": "Chill lo-fi with a relaxed laid-back atmosphere, mellow electric piano, jazzy chords, soft sampled textures, warm bass and dusty laid-back drum beats. Subtle vinyl crackle, gentle ambient layers and smooth melodic elements. Intimate soft vocals, minimal arrangements and dreamy nostalgic moods. Warm analog-inspired production with a cozy, relaxing sound."
         };
         const baseStyle = KIE_STYLE_PROMPTS[musicStyle] || musicStyle || "Cinematic Pop";
@@ -2307,7 +2442,7 @@ app.post("/api/kie/suno/video-callback", (req, res) => {
                 if ((status === "SUCCESS" || status === "SUCCESSFUL") && videoUrl) {
                     session.videoUrl1 = videoUrl;
                     paidMusicSessions.set(sessionId, session);
-                    persistPaidMusicSessions();
+                    persistPaidMusicSessions(sessionId);
                     // Send email notification (async, don't block response)
                     const baseUrl = req.protocol + "://" + req.get("host");
                     sendVideoReadyEmailIfEligible(sessionId, baseUrl).catch(console.error);
@@ -2317,7 +2452,7 @@ app.post("/api/kie/suno/video-callback", (req, res) => {
                 if ((status === "SUCCESS" || status === "SUCCESSFUL") && videoUrl) {
                     session.videoUrl2 = videoUrl;
                     paidMusicSessions.set(sessionId, session);
-                    persistPaidMusicSessions();
+                    persistPaidMusicSessions(sessionId);
                     // Send email notification (async, don't block response)
                     const baseUrl = req.protocol + "://" + req.get("host");
                     sendVideoReadyEmailIfEligible(sessionId, baseUrl).catch(console.error);
@@ -3358,6 +3493,56 @@ app.get("/api/payment/status", async (req, res) => {
     });
 });
 
-app.listen(PORT, () => {
-    console.log(`Memory Tune running at http://localhost:${PORT}`);
+app.get("/api/admin/storage-stats", requireAdminAuth, async (req, res) => {
+    let database = { enabled: false };
+    try {
+        database = await storage.healthCheck();
+    } catch (error) {
+        database = { enabled: true, ok: false, error: error.message };
+    }
+    const memory = process.memoryUsage();
+    return res.json({
+        mode: storage.enabled() ? "postgresql" : "json-files",
+        database,
+        queue: storage.getStats(),
+        records: {
+            temp_sessions: tempMusicSessions.size,
+            paid_sessions: paidMusicSessions.size,
+            credit_wallets: previewCreditWallets.size,
+            order_reports: orderReports.size,
+            coupons: dynamicCoupons.size,
+        },
+        process: {
+            uptime_s: Math.round(process.uptime()),
+            rss_mb: Number((memory.rss / 1048576).toFixed(1)),
+            heap_used_mb: Number((memory.heapUsed / 1048576).toFixed(1)),
+        },
+    });
 });
+
+async function gracefulShutdown(signal) {
+    console.log(`[shutdown] ${signal} received, flushing pending writes...`);
+    try {
+        await storage.close();
+    } catch (error) {
+        console.error("[shutdown] storage close error:", error.message);
+    } finally {
+        process.exit(0);
+    }
+}
+
+if (storage.enabled()) {
+    process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+    process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+}
+
+storageReady
+    .then(() => {
+        app.listen(PORT, () => {
+            console.log(`Memory Tune running at http://localhost:${PORT}${storage.enabled() ? " (storage: PostgreSQL)" : " (storage: JSON files)"}`);
+        });
+    })
+    .catch((error) => {
+        console.error("[storage] FATAL: could not initialise persistence layer:", error);
+        process.exit(1);
+    });

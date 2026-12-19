@@ -13,6 +13,18 @@ window.MT_GENRES = [
     { id: "R&B", name: "R&B & Soul", icon: "fa-wave-square", desc: "Smooth groove and warm vocals", sample: "baby-arrival.mp3" },
     { id: "Piano cinematic", name: "Piano Ballad", icon: "fa-music", desc: "Cinematic, tender and emotional", sample: "baby-arrival.mp3" },
     { id: "Rock", name: "Soft Rock", icon: "fa-bolt", desc: "Anthemic, warm and expressive", sample: "marriage-proposal.mp3" },
+    { id: "70s Arena Rock", name: "Rock (Queen Style)", icon: "fa-crown", desc: "Theatrical 70s stadium rock", sample: "marriage-proposal.mp3" },
+    { id: "60s British Beat", name: "Rock (Beatles Style)", icon: "fa-record-vinyl", desc: "60s British jangly harmonies", sample: "love-story.mp3" },
+    { id: "90s Britpop", name: "90s Britpop (Oasis Style)", icon: "fa-guitar", desc: "90s British stadium anthem", sample: "marriage-proposal.mp3" },
+    { id: "80s Synth-Pop", name: "80s Synth-Pop", icon: "fa-bolt-lightning", desc: "Classic 80s British synths", sample: "love-story.mp3" },
+    { id: "Country", name: "Country", icon: "fa-hat-cowboy", desc: "Warm acoustic storytelling", sample: "mothers-day.mp3" },
+    { id: "Electronic Dance", name: "Electronic / Dance", icon: "fa-sliders", desc: "Uplifting UK dance-pop", sample: "love-story.mp3" },
+    { id: "Smooth Jazz", name: "Jazz", icon: "fa-martini-glass", desc: "Classic romantic jazz club", sample: "baby-arrival.mp3" },
+    { id: "Soulful Blues", name: "Blues", icon: "fa-guitar", desc: "Soulful guitar & Hammond organ", sample: "marriage-proposal.mp3" },
+    { id: "Lovers Rock Reggae", name: "Reggae / Lovers Rock", icon: "fa-sun", desc: "Warm London Lovers Rock groove", sample: "love-story.mp3" },
+    { id: "UK Afrobeats", name: "Afrobeats / Afroswing", icon: "fa-drum", desc: "Modern UK Afroswing & rhythm", sample: "mothers-day.mp3" },
+    { id: "Gospel Soul Choir", name: "Gospel / Soul Choir", icon: "fa-hands-praying", desc: "Uplifting soulful choir harmonies", sample: "baby-arrival.mp3" },
+    { id: "Celtic Folk", name: "Celtic / Irish-Scottish", icon: "fa-clover", desc: "Warm fiddle, whistle & acoustic guitar", sample: "marriage-proposal.mp3" },
     { id: "Lo-fi emotional", name: "Chill Lo-Fi", icon: "fa-headphones", desc: "Cosy, relaxed and contemporary", sample: "mothers-day.mp3" }
 ];
 
