@@ -299,10 +299,7 @@
 
             audioEl.src = audioUrl;
             playBtn.disabled = false;
-            playerCard.hidden = false;
             playerCard.classList.add("is-ready");
-            document.getElementById("unlockBox").hidden = false;
-            if (waitingLyricsCard) waitingLyricsCard.hidden = true;
 
             playBtn.onclick = () => {
                 const otherNum = versionNum === 1 ? 2 : 1;
@@ -341,12 +338,20 @@
             };
         }
 
+        function revealAllPlayers() {
+            document.getElementById("playerCard1").hidden = false;
+            document.getElementById("playerCard2").hidden = false;
+            document.getElementById("unlockBox").hidden = false;
+            if (waitingLyricsCard) waitingLyricsCard.hidden = true;
+            btnStripeCheckout.disabled = false;
+        }
+
         if (state.audioUrl1 && state.audioUrl2) {
             setupPlayer(1, state.audioUrl1);
             setupPlayer(2, state.audioUrl2);
+            revealAllPlayers();
             productionStatusText.textContent = "Both versions are ready! Listen to your 1-minute previews.";
             studioMeterFill.style.width = "100%";
-            btnStripeCheckout.disabled = false;
         } else if (state.conversionId1 || state.conversionId2) {
             let done1 = Boolean(state.audioUrl1);
             let done2 = Boolean(state.audioUrl2);
@@ -363,10 +368,8 @@
                             state.audioUrl1 = d1.audio_url;
                             window.saveFunnelState(state);
                             setupPlayer(1, d1.audio_url);
-                            productionStatusText.textContent = "Version 1 ready! Version 2 finishing in background...";
-                            studioMeterFill.style.width = "75%";
-                            btnStripeCheckout.disabled = false;
-                            window.trackPixel("MusicGenerated");
+                            productionStatusText.textContent = "Version 1 ready! Finishing Version 2...";
+                            studioMeterFill.style.width = "85%";
                         }
                     }
                     if (!done2 && state.conversionId2) {
@@ -381,9 +384,10 @@
                     }
                     if (done1 && done2) {
                         clearInterval(poll);
+                        revealAllPlayers();
                         productionStatusText.textContent = "Both versions are ready! Listen to your 1-minute previews.";
                         studioMeterFill.style.width = "100%";
-                        btnStripeCheckout.disabled = false;
+                        window.trackPixel("MusicGenerated");
                     }
                 } catch (e) {}
             }, 4500);
