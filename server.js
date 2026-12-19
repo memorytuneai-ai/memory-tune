@@ -1379,13 +1379,9 @@ function buildPrompt({ occasionLabel, style, fields }) {
         promptParts.push("If it fits the story, include a delicate moment of discovery or the baby's arrival. If a name exists, use it naturally. If not, use a tender and subtle image.");
     }
 
-    const allAnswersText = Object.values(fields || {}).join(" ").toLowerCase();
-    const looksPortuguese = /[áàâãéêíóôõúç]|\b(você|voce|meu|minha|nosso|nossa|para|com|ela|ele|amor|história|historia|família|familia|coração|coracao|aniversário|aniversario|sempre|muito|quando|porque)\b/i.test(allAnswersText);
-    if (looksPortuguese) {
-        promptParts.push("MANDATORY LANGUAGE: The customer wrote their answers in PORTUGUESE. Write 100% of the lyrics in natural, everyday Brazilian Portuguese. Do NOT translate to English.");
-    } else {
-        promptParts.push("MANDATORY LANGUAGE: Detect the exact language of the customer's answers above and write 100% of the lyrics in that exact language (e.g. British English if answered in English).");
-    }
+    // Language is detected by the model itself from the customer's answers (works for any language).
+    // The field labels in the brief are always in English, so they must be ignored for language detection.
+    promptParts.push("MANDATORY LANGUAGE: Identify the language of the customer's ANSWERS in the brief above (the values after each label). IGNORE the English field labels - they are system text, not the customer's language. Write 100% of the lyrics in the customer's answer language (British English for English, Brazilian Portuguese for Portuguese, and so on for any other language). Never translate the story into English or any other language, and never mix languages.");
 
     return promptParts.join("\n");
 }
