@@ -1293,6 +1293,27 @@ if (libraryRecoveryForm) {
 (async () => {
     try {
         await loadLibrary();
+        if (!currentLibraryItems.length) {
+            let savedEmail = localStorage.getItem("ss_customer_email") || "";
+            if (!savedEmail) {
+                try { savedEmail = JSON.parse(localStorage.getItem("mt_funnel_draft") || "{}").customerEmail || ""; } catch (e) {}
+            }
+            if (savedEmail && savedEmail.includes("@")) {
+                if (libraryRecoveryPhone) libraryRecoveryPhone.value = savedEmail;
+                const response = await fetch(apiUrl(`/api/music-library?customer_email=${encodeURIComponent(savedEmail)}`));
+                const data = await response.json();
+                const items = Array.isArray(data.items) ? data.items : [];
+                if (response.ok && items.length) {
+                    currentLibraryItems = items;
+                    libraryEmpty.hidden = true;
+                    libraryGrid.hidden = false;
+                    libraryIntro.textContent = `Showing ${items.length} song${items.length === 1 ? "" : "s"} linked to ${savedEmail}.`;
+                    libraryGrid.innerHTML = items.map(renderLibraryItem).join("");
+                    setLibraryStatus("");
+                    bindLibraryActions();
+                }
+            }
+        }
     } catch (error) {
         setLibraryStatus(error.message || "We could not load your library right now.", true);
         libraryGrid.hidden = true;
