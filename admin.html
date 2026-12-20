@@ -211,6 +211,41 @@
             .kpi-label { font-size: 0.65rem; }
             .kpi-value { font-size: 1.4rem; margin: 4px 0 2px; }
             .kpi-sub { font-size: 0.68rem; }
+
+            /* Orders table as stacked cards on mobile (no horizontal scroll) */
+            .table-wrap { overflow-x: visible; }
+            table, tbody, tr, td { display: block; width: 100%; }
+            thead { display: none; }
+            tbody tr {
+                padding: 12px 14px;
+                border-bottom: 1px solid var(--border);
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: 6px 10px;
+            }
+            tbody td {
+                padding: 0;
+                border: none;
+                width: auto;
+            }
+            tbody td:nth-child(1) { font-size: 0.72rem; color: var(--muted); flex: 1; }
+            tbody td:nth-child(4) { order: 2; }
+            tbody td:nth-child(5) { order: 3; font-size: 0.88rem; }
+            tbody td:nth-child(2) { order: 4; width: 100%; margin-top: 2px; }
+            tbody td:nth-child(3) { order: 5; width: 100%; font-size: 0.8rem; }
+            tbody td:nth-child(6) {
+                order: 6;
+                width: 100%;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px;
+                margin-top: 6px;
+            }
+            tbody td:nth-child(6) .btn {
+                padding: 6px 10px;
+                font-size: 0.74rem;
+            }
         }
         .kpi-card {
             background: var(--bg-card);
