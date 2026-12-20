@@ -577,8 +577,13 @@
                 });
                 const data = await res.json().catch(() => ({}));
                 if (!res.ok) throw new Error(data.error || "Could not send e-mail.");
+                btn.classList.remove("btn-primary");
+                btn.style.borderColor = "rgba(74,222,128,0.45)";
+                btn.style.color = "var(--green)";
                 btn.innerHTML = '<i class="fa-solid fa-check"></i> Sent';
-                setTimeout(() => { btn.innerHTML = original; btn.disabled = false; }, 2500);
+                btn.disabled = false;
+                const order = allOrders.find(x => x.session_id === sessionId);
+                if (order) order.admin_email_sent_at = new Date().toISOString();
                 alert(`E-mail sent to ${data.to}`);
             } catch (err) {
                 alert(err.message);
@@ -670,6 +675,8 @@
                 const dateStr = isNaN(d.getTime()) ? "—" : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
                 const isPaid = isOrderPaid(o);
                 const amount = Number(o.valor_numero || o.amount_gbp || o.amount || 2.99).toFixed(2);
+                const sentAt = o.admin_email_sent_at || o.email_sent_at || "";
+                const sentLabel = sentAt ? new Date(sentAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
                 return `
                     <tr>
                         <td>${dateStr}</td>
@@ -694,7 +701,7 @@
                             </button>
                             ${o.download_url_1 ? `<a href="${escapeHtml(o.download_url_1)}" target="_blank" download class="btn" title="Download Version 1"><i class="fa-solid fa-download"></i> V1</a>` : ""}
                             ${o.download_url_2 ? `<a href="${escapeHtml(o.download_url_2)}" target="_blank" download class="btn" title="Download Version 2"><i class="fa-solid fa-download"></i> V2</a>` : ""}
-                            ${o.customer_email ? `<button type="button" class="btn ${isPaid ? "btn-primary" : ""}" title="${isPaid ? "Send thank-you e-mail with download links" : "Send reminder e-mail to complete the order (£2.99)"}" onclick='sendOrderEmail(${JSON.stringify(o.session_id)}, ${isPaid}, this)'><i class="fa-solid fa-envelope"></i> ${isPaid ? "Thank-you" : "Reminder"}</button>` : ""}
+                            ${o.customer_email ? `<button type="button" class="btn ${sentAt ? "" : (isPaid ? "btn-primary" : "")}" style="${sentAt ? "border-color:rgba(74,222,128,0.45);color:var(--green);" : ""}" title="${sentAt ? "E-mail sent on " + sentLabel + " — click to resend" : (isPaid ? "Send thank-you e-mail with download links" : "Send reminder e-mail to complete the order (£2.99)")}" onclick='sendOrderEmail(${JSON.stringify(o.session_id)}, ${isPaid}, this)'><i class="fa-solid ${sentAt ? "fa-check" : "fa-envelope"}"></i> ${sentAt ? "Sent" : (isPaid ? "Thank-you" : "Reminder")}</button>` : ""}
                         </td>
                     </tr>
                 `;
