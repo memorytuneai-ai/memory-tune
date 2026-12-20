@@ -179,6 +179,39 @@
             gap: 16px;
             margin-bottom: 24px;
         }
+        @media (max-width: 680px) {
+            body { overflow-x: hidden; }
+            .container { padding: 0 12px; }
+            .admin-topbar {
+                height: 56px;
+                gap: 6px;
+            }
+            .brand { gap: 6px; min-width: 0; }
+            .brand img { width: 26px; height: 26px; }
+            .brand-text { display: none; }
+            .brand-badge { font-size: 0.62rem; padding: 2px 6px; }
+            .header-actions { gap: 6px; }
+            .header-actions .btn {
+                padding: 7px 10px;
+                font-size: 0.74rem;
+                white-space: nowrap;
+            }
+            #btnRefresh .btn-label { display: none; }
+            .period-pills { gap: 5px; }
+            .period-pill { padding: 5px 10px; font-size: 0.72rem; }
+            .kpi-grid {
+                grid-template-columns: repeat(2, 1fr);
+                gap: 10px;
+                margin-bottom: 16px;
+            }
+            .kpi-card {
+                padding: 12px 13px;
+                border-radius: 12px;
+            }
+            .kpi-label { font-size: 0.65rem; }
+            .kpi-value { font-size: 1.4rem; margin: 4px 0 2px; }
+            .kpi-sub { font-size: 0.68rem; }
+        }
         .kpi-card {
             background: var(--bg-card);
             border: 1px solid var(--border);
@@ -355,7 +388,7 @@
                 <span class="brand-badge">ADMIN</span>
             </a>
             <div class="header-actions" id="headerActions" hidden>
-                <button type="button" class="btn" id="btnRefresh"><i class="fa-solid fa-arrows-rotate"></i> Refresh</button>
+                <button type="button" class="btn" id="btnRefresh" title="Refresh"><i class="fa-solid fa-arrows-rotate"></i> <span class="btn-label">Refresh</span></button>
                 <button type="button" class="btn btn-primary" id="btnExportCsv"><i class="fa-solid fa-file-csv"></i> Export CSV</button>
                 <button type="button" class="btn" id="btnLogout" title="Lock Admin"><i class="fa-solid fa-right-from-bracket"></i></button>
             </div>
