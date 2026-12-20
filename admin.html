@@ -212,7 +212,7 @@
             .kpi-value { font-size: 1.4rem; margin: 4px 0 2px; }
             .kpi-sub { font-size: 0.68rem; }
 
-            /* Orders table as stacked cards on mobile (no horizontal scroll) */
+            /* Orders table as collapsible accordion cards on mobile */
             .table-wrap { overflow-x: visible; }
             table, tbody, tr, td { display: block; width: 100%; }
             thead { display: none; }
@@ -223,21 +223,45 @@
                 flex-wrap: wrap;
                 align-items: center;
                 gap: 6px 10px;
+                cursor: pointer;
             }
             tbody td {
                 padding: 0;
                 border: none;
                 width: auto;
             }
-            tbody td:nth-child(1) { font-size: 0.72rem; color: var(--muted); flex: 1; }
+            /* Collapsed: only Name (2), Status (4), Amount (5) */
+            tbody td:nth-child(2) { order: 1; flex: 1; min-width: 0; }
             tbody td:nth-child(4) { order: 2; }
-            tbody td:nth-child(5) { order: 3; font-size: 0.88rem; }
-            tbody td:nth-child(2) { order: 4; width: 100%; margin-top: 2px; }
-            tbody td:nth-child(3) { order: 5; width: 100%; font-size: 0.8rem; }
+            tbody td:nth-child(5) { order: 3; font-size: 0.9rem; }
+            tbody td:nth-child(1),
+            tbody td:nth-child(2) .customer-sub,
+            tbody td:nth-child(3),
             tbody td:nth-child(6) {
+                display: none;
+            }
+            /* Expanded: show everything */
+            tbody tr.is-open td:nth-child(1) {
+                display: block;
+                order: 4;
+                width: 100%;
+                font-size: 0.72rem;
+                color: var(--muted);
+                margin-top: 4px;
+            }
+            tbody tr.is-open td:nth-child(2) .customer-sub {
+                display: block;
+            }
+            tbody tr.is-open td:nth-child(3) {
+                display: block;
+                order: 5;
+                width: 100%;
+                font-size: 0.8rem;
+            }
+            tbody tr.is-open td:nth-child(6) {
+                display: flex;
                 order: 6;
                 width: 100%;
-                display: flex;
                 flex-wrap: wrap;
                 gap: 6px;
                 margin-top: 6px;
@@ -746,7 +770,7 @@
                 const sentAt = o.admin_email_sent_at || o.email_sent_at || "";
                 const sentLabel = sentAt ? new Date(sentAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
                 return `
-                    <tr>
+                    <tr onclick="if (!event.target.closest('button, a')) this.classList.toggle('is-open')">
                         <td>${dateStr}</td>
                         <td>
                             <strong>${escapeHtml(o.client_name || "Customer")}</strong>
