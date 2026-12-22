@@ -800,6 +800,34 @@
             }).join("");
         }
 
+        window.editOrderEmail = async function (sessionId) {
+            const o = allOrders.find(x => x.session_id === sessionId);
+            if (!o) return;
+            const next = prompt("Enter the corrected email address:", o.customer_email || "");
+            if (next === null) return;
+            const trimmed = next.trim().toLowerCase();
+            if (!trimmed || !trimmed.includes("@")) {
+                alert("Please enter a valid email address.");
+                return;
+            }
+            try {
+                const res = await fetch("/api/admin/orders/update-email", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${getToken()}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ session_id: sessionId, customer_email: trimmed })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "Could not update email.");
+                o.customer_email = data.customer_email;
+                const el = document.getElementById("modalEmailDisplay");
+                if (el) el.textContent = data.customer_email;
+                renderDashboard();
+                alert(`Email updated to ${data.customer_email}`);
+            } catch (err) {
+                alert(err.message);
+            }
+        };
+
         window.openDetail = function (sessionId) {
             const o = allOrders.find(x => x.session_id === sessionId);
             if (!o) return;
@@ -807,7 +835,11 @@
             document.getElementById("modalMeta").innerHTML = `
                 <div class="detail-item"><strong>Session ID</strong>${escapeHtml(o.session_id)}</div>
                 <div class="detail-item"><strong>Status</strong>${o.paid ? "Paid (" + escapeHtml(o.payment_id || "Approved") + ")" : "Pending"}</div>
-                <div class="detail-item"><strong>Email</strong>${escapeHtml(o.customer_email || "—")}</div>
+                <div class="detail-item">
+                    <strong>Email</strong>
+                    <span id="modalEmailDisplay">${escapeHtml(o.customer_email || "—")}</span>
+                    <button type="button" class="btn" style="padding:2px 8px;font-size:0.7rem;margin-left:6px;" onclick='editOrderEmail(${JSON.stringify(o.session_id)})'><i class="fa-solid fa-pen"></i> Edit</button>
+                </div>
                 <div class="detail-item"><strong>Phone</strong>${escapeHtml(o.customer_phone || "—")}</div>
                 <div class="detail-item"><strong>Occasion</strong>${escapeHtml(o.occasion || "—")}</div>
                 <div class="detail-item"><strong>Style &amp; Voice</strong>${escapeHtml(o.style || "—")} (${escapeHtml(o.voice_gender || "—")})</div>

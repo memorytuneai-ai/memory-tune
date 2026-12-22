@@ -1978,6 +1978,23 @@ function buildPendingReminderEmailHtml(session) {
     `);
 }
 
+app.post("/api/admin/orders/update-email", requireAdminAuth, (req, res) => {
+    const sessionId = String(req.body?.session_id || "").trim();
+    const newEmail = normalizeEmailAddress(req.body?.customer_email || "");
+    if (!sessionId) return res.status(400).json({ error: "session_id is required." });
+    if (!isValidEmailAddress(newEmail)) return res.status(400).json({ error: "Please enter a valid email address." });
+
+    const payload = { customerEmail: newEmail };
+    if (tempMusicSessions.has(sessionId)) upsertTempMusicSession(sessionId, payload);
+    if (paidMusicSessions.has(sessionId)) upsertPaidMusicSession(sessionId, payload);
+    const report = orderReports.get(sessionId);
+    if (report) {
+        orderReports.set(sessionId, { ...report, customerEmail: newEmail, updatedAt: new Date().toISOString() });
+        persistOrderReports(sessionId);
+    }
+    return res.json({ ok: true, customer_email: newEmail });
+});
+
 app.post("/api/admin/orders/send-email", requireAdminAuth, async (req, res) => {
     try {
         if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
