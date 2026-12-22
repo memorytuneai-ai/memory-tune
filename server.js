@@ -2039,6 +2039,139 @@ async function sendLastDayReminders() {
 setTimeout(() => sendLastDayReminders().catch((err) => console.error("[last-day-reminder]", err)), 2 * 60 * 1000).unref();
 setInterval(() => sendLastDayReminders().catch((err) => console.error("[last-day-reminder]", err)), 60 * 60 * 1000).unref();
 
+function buildGiftEmailHtml(gift, session) {
+    const recipient = escapeHtml(gift.recipientName || "there");
+    const sender = escapeHtml(gift.senderName || session.clientName || "Someone special");
+    const title = escapeHtml(session.title || "A personalised song just for you");
+    const messageHtml = gift.message
+        ? `<div style="background:#201c16;border-left:3px solid #d4af37;padding:16px 20px;border-radius:10px;margin:0 0 24px;color:#f5ead1;font-size:15px;line-height:1.65;font-style:italic;">"${escapeHtml(gift.message).replace(/\n/g, "<br>")}"<br><span style="display:inline-block;margin-top:8px;font-style:normal;color:#ffd54d;font-weight:bold;">— ${sender}</span></div>`
+        : "";
+    const dl1 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl1)}`);
+    const dl2 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl2)}`);
+    const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
+
+    return emailShell(`
+        <p style="margin:0 0 14px;font-size:16px;color:#f5ead1;">Hello ${recipient},</p>
+        <h1 style="margin:0 0 12px;font-size:26px;line-height:1.3;color:#fff5dc;">A special musical gift for you 🎁</h1>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#eadfbf;"><strong>${sender}</strong> had a personalised song created especially for you on Memory Tune:</p>
+        <p style="margin:0 0 20px;font-size:19px;font-weight:bold;color:#ffd54d;">${title}</p>
+        ${messageHtml}
+        <div style="background:#201c16;border:1px solid #5f4a16;padding:24px;border-radius:14px;margin:0 0 24px;text-align:center;">
+            <h3 style="margin:0 0 18px;font-size:17px;color:#fff5dc;">Listen &amp; download your two versions</h3>
+            <p style="margin:0 0 12px;">
+                <a href="${dl1}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 1</a>
+            </p>
+            <p style="margin:0 0 18px;">
+                <a href="${dl2}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 2</a>
+            </p>
+            <p style="margin:0;font-size:13px;line-height:1.55;color:#c8c8c8;">Please save both tracks to your device so you can keep them forever. Download links stay available for up to <strong style="color:#ffd54d;">14 days</strong> from when the song was created.</p>
+        </div>
+        <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also listen online and view the lyrics here:</p>
+        <p style="margin:0;"><a href="${myUrl}" style="display:inline-block;background:#2b261d;border:1px solid #d4af37;color:#ffd54d;font-weight:bold;font-size:14px;text-decoration:none;padding:11px 22px;border-radius:30px;">Open My Songs</a></p>
+    `);
+}
+
+app.post("/api/gift-email/schedule", (req, res) => {
+    const sessionId = String(req.body?.session_id || "").trim();
+    const recipientEmail = normalizeEmailAddress(req.body?.recipient_email || "");
+    const recipientName = String(req.body?.recipient_name || "").trim().slice(0, 80);
+    const senderName = String(req.body?.sender_name || "").trim().slice(0, 80);
+    const message = String(req.body?.message || "").trim().slice(0, 600);
+    const sendAtRaw = String(req.body?.send_at || "").trim();
+
+    if (!sessionId) return res.status(400).json({ error: "session_id is required." });
+    const session = getPaidMusicSession(sessionId);
+    if (!session || !session.paid) {
+        return res.status(404).json({ error: "Paid order not found." });
+    }
+    if (!session.downloadUrl1 || !session.downloadUrl2) {
+        return res.status(400).json({ error: "Your song files are not ready yet." });
+    }
+    if (!isValidEmailAddress(recipientEmail)) {
+        return res.status(400).json({ error: "Please enter a valid recipient email address." });
+    }
+
+    const sendAtMs = Date.parse(sendAtRaw);
+    if (!sendAtMs || Number.isNaN(sendAtMs)) {
+        return res.status(400).json({ error: "Please choose a valid delivery date and time." });
+    }
+    const now = Date.now();
+    if (sendAtMs <= now + 60 * 1000) {
+        return res.status(400).json({ error: "Please pick a date and time in the future." });
+    }
+    const MAX_WINDOW_MS = 13 * 24 * 60 * 60 * 1000;
+    if (sendAtMs > now + MAX_WINDOW_MS) {
+        return res.status(400).json({ error: "Scheduled delivery is currently available up to 13 days ahead." });
+    }
+
+    const giftSchedule = {
+        recipientEmail,
+        recipientName,
+        senderName: senderName || session.clientName || "",
+        message,
+        sendAt: new Date(sendAtMs).toISOString(),
+        scheduledAt: new Date(now).toISOString(),
+        sentAt: null,
+    };
+
+    upsertPaidMusicSession(sessionId, { giftSchedule });
+    return res.json({ ok: true, gift_schedule: giftSchedule });
+});
+
+async function processScheduledGiftEmails() {
+    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) return;
+    const now = Date.now();
+    let sent = 0;
+
+    for (const s of paidMusicSessions.values()) {
+        if (!s || !s.sessionId || !s.paid) continue;
+        const gift = s.giftSchedule;
+        if (!gift || gift.sentAt || !gift.sendAt || !gift.recipientEmail) continue;
+        if (!s.downloadUrl1 || !s.downloadUrl2) continue;
+
+        const sendAtMs = Date.parse(gift.sendAt);
+        if (!sendAtMs || Number.isNaN(sendAtMs) || sendAtMs > now) continue;
+
+        try {
+            const payload = {
+                from: RESEND_FROM_EMAIL,
+                to: [normalizeEmailAddress(gift.recipientEmail)],
+                subject: `A special musical gift from ${gift.senderName || s.clientName || "someone special"} 🎁`,
+                html: buildGiftEmailHtml(gift, s),
+            };
+            if (RESEND_REPLY_TO_EMAIL) payload.reply_to = RESEND_REPLY_TO_EMAIL;
+
+            const resp = await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${RESEND_API_KEY}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (resp.ok) {
+                upsertPaidMusicSession(s.sessionId, {
+                    giftSchedule: { ...gift, sentAt: new Date().toISOString() },
+                });
+                sent++;
+            } else {
+                const errText = await resp.text().catch(() => "");
+                console.warn(`[gift-email] failed for ${s.sessionId}: ${resp.status} ${errText}`);
+            }
+        } catch (err) {
+            console.warn(`[gift-email] error for ${s.sessionId}:`, err.message);
+        }
+    }
+
+    if (sent > 0) {
+        console.log(`[gift-email] sent ${sent} scheduled gift email(s).`);
+    }
+}
+
+setTimeout(() => processScheduledGiftEmails().catch((err) => console.error("[gift-email]", err)), 60 * 1000).unref();
+setInterval(() => processScheduledGiftEmails().catch((err) => console.error("[gift-email]", err)), 5 * 60 * 1000).unref();
+
 app.post("/api/admin/orders/update-email", requireAdminAuth, (req, res) => {
     const sessionId = String(req.body?.session_id || "").trim();
     const newEmail = normalizeEmailAddress(req.body?.customer_email || "");
