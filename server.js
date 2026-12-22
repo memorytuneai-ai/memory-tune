@@ -1726,30 +1726,28 @@ function buildMusicReadyEmailHtml(session, baseUrl) {
 
     return `
         <div style="font-family:Arial,Helvetica,sans-serif;background:#0d0d0d;color:#f5ead1;padding:32px 20px;">
-            <div style="max-width:620px;margin:0 auto;background:#171717;border:1px solid #5f4a16;border-radius:20px;padding:32px;">
-                <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello, ${clientName}.</p>
-                <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">🎵 Your Memory Tune song is ready!</h1>
-                <p style="margin:0 0 24px;font-size:18px;font-weight:bold;line-height:1.6;color:#eadfbf;">${title}</p>
-                
-                <div style="background:#f7f7f7;padding:24px;border-radius:12px;color:#333333;margin:0 0 24px;">
-                    <h3 style="margin:0 0 16px;font-size:18px;color:#111111;">Download your songs</h3>
-                    
-                    <p style="margin:0 0 12px;font-size:15px;">🔗 <strong>Version 1:</strong> <a href="${downloadUrl1}" style="color:#0056b3;font-weight:bold;text-decoration:none;">Download Version 1</a></p>
-                    <p style="margin:0 0 24px;font-size:15px;">🔗 <strong>Version 2:</strong> <a href="${downloadUrl2}" style="color:#0056b3;font-weight:bold;text-decoration:none;">Download Version 2</a></p>
+            <div style="max-width:620px;margin:0 auto;background:#171717;border:1px solid #5f4a16;border-radius:20px;padding:36px 32px;">
+                <p style="margin:0 0 14px;font-size:16px;color:#f5ead1;">Hello ${clientName},</p>
+                <h1 style="margin:0 0 12px;font-size:26px;line-height:1.3;color:#fff5dc;">Your personalised song is ready! 🎶</h1>
+                <p style="margin:0 0 20px;font-size:18px;font-weight:bold;line-height:1.5;color:#ffd54d;">${title}</p>
+                <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#eadfbf;">Thank you so much for trusting Memory Tune with your story. We poured a lot of care into turning your memories into music, and we truly hope these two versions bring a smile — and maybe a happy tear — when you press play.</p>
 
-                    <p style="margin:0 0 6px;font-size:15px;color:#111111;"><strong>How to download:</strong></p>
-                    <p style="margin:0 0 20px;font-size:14px;line-height:1.5;">Open the link, click the <strong>three dots (⋯)</strong> in the player, and select <strong>Download</strong>.</p>
-                    
-                    <p style="margin:0 0 6px;font-size:15px;color:#d93025;"><strong>Important:</strong></p>
-                    <p style="margin:0;font-size:14px;line-height:1.5;">Please download and save your songs to your device as soon as possible. Your download links will remain available for <strong>14 days</strong>. After that period, the files are automatically removed and can no longer be accessed.</p>
+                <div style="background:#201c16;border:1px solid #5f4a16;padding:24px;border-radius:14px;margin:0 0 24px;text-align:center;">
+                    <h3 style="margin:0 0 18px;font-size:17px;color:#fff5dc;">Download your songs</h3>
+                    <p style="margin:0 0 12px;">
+                        <a href="${downloadUrl1}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 1</a>
+                    </p>
+                    <p style="margin:0 0 18px;">
+                        <a href="${downloadUrl2}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 2</a>
+                    </p>
+                    <p style="margin:0;font-size:13px;line-height:1.55;color:#c8c8c8;"><em>A quick tip:</em> save both tracks to your device so you can keep them forever. Your download links stay active for <strong style="color:#ffd54d;">14 days</strong>.</p>
                 </div>
 
-                <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also access your music library here:</p>
-                <p style="margin:0 0 32px;">🔗 <strong><a href="${escapeHtml(libraryUrl)}" style="color:#ffd54d;text-decoration:none;">Open My Songs</a></strong></p>
+                <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also listen, download the lyric sheet PDF, and revisit your songs anytime in your personal library:</p>
+                <p style="margin:0 0 28px;"><a href="${escapeHtml(libraryUrl)}" style="display:inline-block;background:#2b261d;border:1px solid #d4af37;color:#ffd54d;font-weight:bold;font-size:14px;text-decoration:none;padding:11px 22px;border-radius:30px;">Open My Songs</a></p>
 
-                <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#c8c8c8;">If you have any questions or need assistance, simply <strong>reply to this email</strong> and our team will be happy to help.</p>
-                
-                <p style="margin:0;font-size:15px;line-height:1.6;color:#eadfbf;">Thank you for choosing <strong>Memory Tune</strong>. We hope you enjoy your personalized song! 💙</p>
+                <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#c8c8c8;">If you loved your song, it would mean the world to hear what you think — just <strong>reply to this email</strong> anytime.</p>
+                <p style="margin:0;font-size:15px;line-height:1.6;color:#eadfbf;">With warm wishes,<br><strong>The Memory Tune team</strong> 💛</p>
             </div>
         </div>
     `;
