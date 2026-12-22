@@ -1744,16 +1744,6 @@ function buildMusicReadyEmailHtml(session, baseUrl) {
                     <p style="margin:0;font-size:14px;line-height:1.5;">Please download and save your songs to your device as soon as possible. Your download links will remain available for <strong>15 days only</strong>. After that period, the files are automatically removed from our servers and can no longer be accessed.</p>
                 </div>
 
-                ${session.nextPurchaseCoupon ? `
-                <div style="background:#f0e9d6;padding:24px;border-radius:12px;color:#111111;margin:0 0 24px;border:1px solid #d4af37;">
-                    <h3 style="margin:0 0 8px;font-size:18px;color:#b03a3a;">A Gift For Your Next Song</h3>
-                    <p style="margin:0 0 12px;font-size:15px;">Thank you for your purchase! Use the code below on your next song to get <strong>£10.00 OFF</strong> (Valid for 30 days).</p>
-                    <div style="background:#fff;padding:12px;border-radius:8px;text-align:center;font-size:22px;font-weight:bold;letter-spacing:2px;color:#111;">
-                        ${session.nextPurchaseCoupon}
-                    </div>
-                </div>
-                ` : ""}
-
                 <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also access your music library here:</p>
                 <p style="margin:0 0 32px;">🔗 <strong><a href="${escapeHtml(libraryUrl)}" style="color:#ffd54d;text-decoration:none;">Open My Songs</a></strong></p>
 
