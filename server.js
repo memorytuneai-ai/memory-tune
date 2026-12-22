@@ -1741,7 +1741,7 @@ function buildMusicReadyEmailHtml(session, baseUrl) {
                     <p style="margin:0 0 20px;font-size:14px;line-height:1.5;">Open the link, click the <strong>three dots (⋯)</strong> in the player, and select <strong>Download</strong>.</p>
                     
                     <p style="margin:0 0 6px;font-size:15px;color:#d93025;"><strong>Important:</strong></p>
-                    <p style="margin:0;font-size:14px;line-height:1.5;">Please download and save your songs to your device as soon as possible. Your download links will remain available for <strong>15 days only</strong>. After that period, the files are automatically removed from our servers and can no longer be accessed.</p>
+                    <p style="margin:0;font-size:14px;line-height:1.5;">Please download and save your songs to your device as soon as possible. Your download links will remain available for <strong>14 days</strong>. After that period, the files are automatically removed and can no longer be accessed.</p>
                 </div>
 
                 <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also access your music library here:</p>
