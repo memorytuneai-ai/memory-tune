@@ -1978,6 +1978,79 @@ function buildPendingReminderEmailHtml(session) {
     `);
 }
 
+function buildLastDayReminderEmailHtml(session) {
+    const name = escapeHtml(session.clientName || "there");
+    const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
+    return emailShell(`
+        <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
+        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">Last chance to keep your songs ⏳</h1>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#eadfbf;">Just a gentle reminder that your two personalised Memory Tune songs will be <strong style="color:#ffd54d;">removed in 24 hours</strong>.</p>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#eadfbf;">Unlock both full-length tracks in high quality today for just <strong style="color:#ffd54d;">£2.99</strong> and download them to keep forever.</p>
+        <p style="margin:0 0 28px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:30px;">Unlock my songs (£2.99)</a></p>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#c8c8c8;">Or copy this link into your browser:</p>
+        <p style="margin:0;font-size:14px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
+    `);
+}
+
+async function sendLastDayReminders() {
+    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) return;
+    const now = Date.now();
+    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    let sent = 0;
+
+    for (const s of tempMusicSessions.values()) {
+        if (!s || !s.sessionId) continue;
+        if (s.paid || paidSessions.get(s.sessionId)?.paid || getPaidMusicSession(s.sessionId)?.paid) continue;
+        if (s.lastDayReminderSentAt) continue;
+        if (!s.downloadUrl1 || !s.downloadUrl2) continue;
+
+        const email = normalizeEmailAddress(s.customerEmail || "");
+        if (!isValidEmailAddress(email)) continue;
+
+        const expiresAtMs = s.expiresAt ? new Date(s.expiresAt).getTime() : 0;
+        if (!expiresAtMs || Number.isNaN(expiresAtMs)) continue;
+
+        const remainingMs = expiresAtMs - now;
+        if (remainingMs <= 0 || remainingMs > ONE_DAY_MS) continue;
+
+        try {
+            const payload = {
+                from: RESEND_FROM_EMAIL,
+                to: [email],
+                subject: "Last chance – your Memory Tune songs expire tomorrow (£2.99) 🎶",
+                html: buildLastDayReminderEmailHtml(s),
+            };
+            if (RESEND_REPLY_TO_EMAIL) payload.reply_to = RESEND_REPLY_TO_EMAIL;
+
+            const resp = await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${RESEND_API_KEY}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (resp.ok) {
+                upsertTempMusicSession(s.sessionId, { lastDayReminderSentAt: new Date().toISOString() });
+                sent++;
+            } else {
+                const errText = await resp.text().catch(() => "");
+                console.warn(`[last-day-reminder] failed for ${s.sessionId}: ${resp.status} ${errText}`);
+            }
+        } catch (err) {
+            console.warn(`[last-day-reminder] error for ${s.sessionId}:`, err.message);
+        }
+    }
+
+    if (sent > 0) {
+        console.log(`[last-day-reminder] sent ${sent} reminder email(s).`);
+    }
+}
+
+setTimeout(() => sendLastDayReminders().catch((err) => console.error("[last-day-reminder]", err)), 2 * 60 * 1000).unref();
+setInterval(() => sendLastDayReminders().catch((err) => console.error("[last-day-reminder]", err)), 60 * 60 * 1000).unref();
+
 app.post("/api/admin/orders/update-email", requireAdminAuth, (req, res) => {
     const sessionId = String(req.body?.session_id || "").trim();
     const newEmail = normalizeEmailAddress(req.body?.customer_email || "");
