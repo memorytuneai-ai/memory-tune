@@ -1139,6 +1139,7 @@ function serializeMusicSession(session, sessionId) {
         video_task_id_2: session.videoTaskId2 || "",
         preview_locked: previewLocked,
         paid: isPaid,
+        gift_schedule: session.giftSchedule || null,
         created_at: session.createdAt,
         updated_at: session.updatedAt,
         expires_at: session.expiresAt || null,

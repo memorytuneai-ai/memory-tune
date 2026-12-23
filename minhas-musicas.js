@@ -777,6 +777,18 @@ function renderLibraryItem(item) {
         return `<button type="button" class="btn btn-outline btn-video" data-action="generate-video-${version}">Generate Video ${version}</button>`;
     };
 
+    const gs = item.gift_schedule || null;
+    const gsFormatted = gs?.sendAt
+        ? new Date(gs.sendAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+        : "";
+    const giftBannerHtml = gs
+        ? `<div class="gift-scheduled-banner" style="margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);color:#bbf7d0;font-size:0.88rem;line-height:1.45;">
+                ${gs.sentAt
+                    ? `<strong>✓ Gift email sent</strong> to ${escapeHtml(gs.recipientEmail || "")}.`
+                    : `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(gsFormatted)}</strong> → ${escapeHtml(gs.recipientEmail || "")}. You're all set — no further action needed!`}
+           </div>`
+        : `<div class="gift-scheduled-banner" hidden style="margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);color:#bbf7d0;font-size:0.88rem;line-height:1.45;"></div>`;
+
     const paidDownloadButtons = item.paid
         ? `
                 <button type="button" class="btn btn-outline" data-action="download-1">Download version 1 (HD)</button>
@@ -784,12 +796,13 @@ function renderLibraryItem(item) {
                 ${getVideoButton(1, item.video_url_1, item.video_task_id_1)}
                 ${getVideoButton(2, item.video_url_2, item.video_task_id_2)}
                 <button type="button" class="btn btn-outline" data-action="download-lyrics-pdf"><i class="fa-solid fa-file-pdf"></i> Download Lyrics (PDF)</button>
-                <button type="button" class="btn btn-outline" data-action="toggle-gift-form">🎁 Schedule as a gift</button>
+                <button type="button" class="btn btn-outline" data-action="toggle-gift-form">${gs ? "🎁 Change gift schedule" : "🎁 Schedule as a gift"}</button>
           `
         : (item.lyrics ? `<button type="button" class="btn btn-outline" data-action="download-lyrics-pdf"><i class="fa-solid fa-file-pdf"></i> View Lyrics (PDF)</button>` : "");
 
     const giftSchedulePanel = item.paid
         ? `
+            ${giftBannerHtml}
             <div class="gift-schedule-panel" hidden style="margin-top:16px;padding:18px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.35);">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
                     <strong style="color:#ffd54d;font-size:0.95rem;">🎁 Schedule gift email delivery</strong>
@@ -917,6 +930,14 @@ function bindLibraryActions() {
                     hour: "2-digit",
                     minute: "2-digit",
                 });
+                const recipientEmail = String(fd.get("recipient_email") || "").trim();
+                const banner = card.querySelector(".gift-scheduled-banner");
+                if (banner) {
+                    banner.innerHTML = `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(formatted)}</strong> → ${escapeHtml(recipientEmail)}. You're all set — no further action needed!`;
+                    banner.hidden = false;
+                }
+                if (giftPanel) giftPanel.hidden = true;
+                if (toggleGiftBtn) toggleGiftBtn.textContent = "🎁 Change gift schedule";
                 giftStatus.style.color = "#4ade80";
                 giftStatus.textContent = `✓ Scheduled for ${formatted}.`;
                 if (submitBtn) submitBtn.textContent = "Update schedule";
