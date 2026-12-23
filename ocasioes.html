@@ -172,6 +172,13 @@
             </div>
 
             <div class="occasions-grid">
+                <a href="/questionario?ocasiao=valentines-day" class="occasion-option-card" data-occ="valentines-day" data-show-from="2027-01-01T00:00:00Z" hidden>
+                    <span class="occ-badge">Valentine's</span>
+                    <h3>Valentine's Day</h3>
+                    <p>A romantic keepsake written for your partner with your love story, memories and promises.</p>
+                    <span class="occ-cta">Start this song <i class="fa-solid fa-arrow-right"></i></span>
+                </a>
+
                 <a href="/questionario?ocasiao=romantic-song" class="occasion-option-card" data-occ="romantic-song">
                     <span class="occ-badge">Romance</span>
                     <h3>Romantic Song</h3>
@@ -228,8 +235,14 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261219-v2"></script>
+    <script src="funnel-state.js?v=20261222-valentine"></script>
     <script>
+        document.querySelectorAll('[data-show-from]').forEach(card => {
+            const showFromMs = Date.parse(card.dataset.showFrom || "");
+            if (showFromMs && Date.now() >= showFromMs) {
+                card.hidden = false;
+            }
+        });
         window.renderFunnelStepper(1);
         document.querySelectorAll('.occasion-option-card').forEach(card => {
             card.addEventListener('click', () => {

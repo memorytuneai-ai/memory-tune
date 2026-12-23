@@ -42,6 +42,20 @@ window.MT_OCCASIONS = {
             { id: "specialDetail", label: "Any nickname or inside joke to include?", type: "text", placeholder: "Example: My sunshine, coffee dates, etc." }
         ]
     },
+    "valentines-day": {
+        label: "Valentine's Day",
+        title: "A Valentine's song just for the two of you",
+        intro: "Turn your love story, favourite memories and promises into a keepsake they will treasure forever.",
+        fields: [
+            { id: "clientName", label: "Your name", type: "text", placeholder: "Who is giving this Valentine's gift?", required: true },
+            { id: "partnerName", label: "Your Valentine's name", type: "text", placeholder: "Example: Oliver / Sophie", required: true },
+            { id: "howLong", label: "How long have you been together?", type: "text", placeholder: "Example: 2 years, 6 months, or our first Valentine's" },
+            { id: "howMet", label: "How did your love story begin?", type: "textarea", placeholder: "Where you met, your first date, or the spark that started it all...", rows: 3 },
+            { id: "favouriteMemory", label: "A favourite memory together", type: "textarea", placeholder: "A holiday, a quiet night in, a funny moment only you two share...", rows: 3 },
+            { id: "whyILoveYou", label: "What do you love most about them?", type: "textarea", placeholder: "Their laugh, how safe they make you feel, the little things they do...", rows: 3 },
+            { id: "nicknameOrPromise", label: "Any pet name, song lyric or promise for this Valentine's?", type: "text", placeholder: "Example: My forever person, Sunday coffees, etc." }
+        ]
+    },
     "aniversario": {
         label: "Birthday",
         title: "A birthday song full of affection",
