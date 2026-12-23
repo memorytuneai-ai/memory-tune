@@ -339,23 +339,37 @@ async function applyStripeCheckoutSuccess(sessionId, checkoutSession, req) {
     });
 
     if (checkoutSession.payment_status === "paid") {
+        const alreadySentCapi = Boolean(
+            existingSession.capiPurchaseSentAt ||
+            getPaidMusicSession(sessionId)?.capiPurchaseSentAt ||
+            getTempMusicSession(sessionId)?.capiPurchaseSentAt
+        );
         const paymentIntentId =
             typeof checkoutSession.payment_intent === "string"
                 ? checkoutSession.payment_intent
                 : checkoutSession.payment_intent?.id || checkoutSession.id;
         markPaid(sessionId, { paymentId: paymentIntentId, status: "STRIPE_PAID" });
 
-        const latestForFB = getPaidMusicSession(sessionId) || getTempMusicSession(sessionId) || {};
-        sendFacebookCapiEvent("Purchase", req, {
-            email: latestForFB.customerEmail || checkoutSession.customer_details?.email || "",
-            phone: latestForFB.customerPhone || "",
-            name: latestForFB.clientName || checkoutSession.customer_details?.name || ""
-        }, {
-            value: checkoutSession.amount_total ? (checkoutSession.amount_total / 100) : getCheckoutPriceGbp(),
-            currency: (checkoutSession.currency || STRIPE_CURRENCY).toUpperCase(),
-            content_name: CHECKOUT_TITLE,
-            num_items: 1
-        });
+        if (!alreadySentCapi) {
+            const sentStamp = new Date().toISOString();
+            upsertPaidMusicSession(sessionId, { capiPurchaseSentAt: sentStamp });
+            if (tempMusicSessions.has(sessionId)) {
+                upsertTempMusicSession(sessionId, { capiPurchaseSentAt: sentStamp });
+            }
+            const latestForFB = getPaidMusicSession(sessionId) || getTempMusicSession(sessionId) || {};
+            sendFacebookCapiEvent("Purchase", req, {
+                email: latestForFB.customerEmail || checkoutSession.customer_details?.email || "",
+                phone: latestForFB.customerPhone || "",
+                name: latestForFB.clientName || checkoutSession.customer_details?.name || ""
+            }, {
+                value: checkoutSession.amount_total ? (checkoutSession.amount_total / 100) : getCheckoutPriceGbp(),
+                currency: (checkoutSession.currency || STRIPE_CURRENCY).toUpperCase(),
+                content_name: CHECKOUT_TITLE,
+                content_ids: ["memory-tune-personalised-song"],
+                content_type: "product",
+                num_items: 1
+            }, `purchase_${sessionId}`);
+        }
     }
 
     const latest = getPaidMusicSession(sessionId) || getTempMusicSession(sessionId);
@@ -418,27 +432,30 @@ function hashForFB(str) {
     return crypto.createHash('sha256').update(String(str).trim().toLowerCase()).digest('hex');
 }
 
-async function sendFacebookCapiEvent(eventName, req, userData = {}, customData = {}) {
+async function sendFacebookCapiEvent(eventName, req, userData = {}, customData = {}, eventId = null) {
     if (!FB_CAPI_TOKEN) return; // Silent skip if no token provided in ENV
     try {
         let clientIpAddress = req ? (req.headers['x-forwarded-for'] || req.socket.remoteAddress) : null;
         if (clientIpAddress && clientIpAddress.includes(',')) clientIpAddress = clientIpAddress.split(',')[0].trim();
         let clientUserAgent = req ? req.headers['user-agent'] : null;
 
+        const eventObj = {
+            event_name: eventName,
+            event_time: Math.floor(Date.now() / 1000),
+            action_source: "website",
+            event_source_url: req ? getBaseUrl(req) + (req.originalUrl || "") : "https://memorytune.co.uk",
+            user_data: {
+                client_ip_address: clientIpAddress,
+                client_user_agent: clientUserAgent,
+            },
+            custom_data: customData,
+        };
+        if (eventId) {
+            eventObj.event_id = String(eventId);
+        }
+
         const eventPayload = {
-            data: [
-                {
-                    event_name: eventName,
-                    event_time: Math.floor(Date.now() / 1000),
-                    action_source: "website",
-                    event_source_url: req ? getBaseUrl(req) + (req.originalUrl || "") : "https://memorytune.co.uk",
-                    user_data: {
-                        client_ip_address: clientIpAddress,
-                        client_user_agent: clientUserAgent,
-                    },
-                    custom_data: customData,
-                }
-            ]
+            data: [eventObj]
         };
 
         if (userData.email) eventPayload.data[0].user_data.em = [hashForFB(userData.email)];

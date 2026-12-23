@@ -21,9 +21,13 @@ function escapeHtml(str) {
 }
 
 
-function trackPixel(eventName, data) {
+function trackPixel(eventName, data, options) {
     if (typeof window.fbq !== "function") return;
-    window.fbq("track", eventName, data || {});
+    if (options && typeof options === "object") {
+        window.fbq("track", eventName, data || {}, options);
+    } else {
+        window.fbq("track", eventName, data || {});
+    }
 }
 
 function trackGa(eventName, params) {
@@ -1270,24 +1274,36 @@ async function loadLibrary() {
             setLibraryStatus("Stripe payment identified. We are updating your library.");
             
             if (confirmResult?.paid) {
-                trackPixel("Purchase", {
-                    content_name: "Memory Tune personalised song",
-                    content_ids: ["memory-tune-personalised-song"],
-                    content_type: "product",
-                    value: confirmResult.amount || 2.99,
-                    currency: "GBP",
-                });
-                trackGa("purchase", {
-                    transaction_id: sessionId,
-                    value: confirmResult.amount || 2.99,
-                    currency: "GBP",
-                    items: [{ item_id: "memory-tune-personalised-song", item_name: "Memory Tune personalised song", quantity: 1 }],
-                });
-                trackGa("conversion_event_purchase", {
-                    transaction_id: sessionId,
-                    value: confirmResult.amount || 2.99,
-                    currency: "GBP",
-                });
+                const purchaseTrackKey = `mt_purchase_tracked_${sessionId}`;
+                const alreadyTracked = localStorage.getItem(purchaseTrackKey) === "1";
+                if (!alreadyTracked) {
+                    try { localStorage.setItem(purchaseTrackKey, "1"); } catch {}
+                    trackPixel("Purchase", {
+                        content_name: "Memory Tune personalised song",
+                        content_ids: ["memory-tune-personalised-song"],
+                        content_type: "product",
+                        value: confirmResult.amount || 2.99,
+                        currency: "GBP",
+                    }, { eventID: `purchase_${sessionId}` });
+                    trackGa("purchase", {
+                        transaction_id: sessionId,
+                        value: confirmResult.amount || 2.99,
+                        currency: "GBP",
+                        items: [{ item_id: "memory-tune-personalised-song", item_name: "Memory Tune personalised song", quantity: 1 }],
+                    });
+                    trackGa("conversion_event_purchase", {
+                        transaction_id: sessionId,
+                        value: confirmResult.amount || 2.99,
+                        currency: "GBP",
+                    });
+                }
+                try {
+                    const cleanUrl = new URL(window.location.href);
+                    cleanUrl.searchParams.delete("stripe_session_id");
+                    cleanUrl.searchParams.delete("payment");
+                    cleanUrl.searchParams.delete("pagamento");
+                    window.history.replaceState({}, "", cleanUrl.pathname + (cleanUrl.search || ""));
+                } catch {}
             }
         } catch (error) {
             setLibraryStatus(error.message || "We could not confirm your Stripe payment yet.", true);
