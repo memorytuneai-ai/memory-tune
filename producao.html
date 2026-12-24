@@ -182,13 +182,18 @@
                 <div class="waiting-lyrics-snippet" id="waitingLyricsSnippet"></div>
             </div>
 
+            <div id="previewInfoBanner" hidden style="margin: 14px 0 6px; padding: 10px 14px; border-radius: 10px; background: rgba(224, 159, 103, 0.1); border: 1px solid rgba(224, 159, 103, 0.28); color: #eadfbf; font-size: 0.82rem; line-height: 1.45; text-align: center;">
+                <i class="fa-solid fa-headphones" style="color:#e09f67; margin-right:5px;"></i>
+                <strong>1-minute studio preview:</strong> your full ~3-minute songs are already composed — unlock below for <strong>£2.99</strong> to hear every verse &amp; download both HD tracks.
+            </div>
+
             <div class="dual-players-grid">
                 <div class="compact-player-card" id="playerCard1" hidden>
                     <button type="button" class="compact-play-btn" id="playBtn1" disabled aria-label="Play Track 1">
                         <i class="fa-solid fa-play"></i>
                     </button>
                     <div class="compact-track-body">
-                        <div class="compact-track-title">Version 1 &bull; 1:00 Preview</div>
+                        <div class="compact-track-title">Version 1 &bull; 1:00 Sample Preview</div>
                         <div class="track-custom-progress">
                             <span class="time-current" id="timeCurrent1">0:00</span>
                             <div class="progress-bar-bg">
@@ -197,8 +202,8 @@
                             <span class="time-duration">1:00</span>
                         </div>
                         <audio id="audioEl1" preload="none" controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;"></audio>
-                        <div class="track-preview-notice" id="previewNotice1" hidden style="margin-top:6px; padding:4px 8px; font-size:0.7rem;">
-                            <span><i class="fa-solid fa-lock"></i> Preview ended. Unlock below.</span>
+                        <div class="track-preview-notice" id="previewNotice1" hidden style="margin-top:7px; padding:6px 10px; font-size:0.76rem; line-height:1.35; border-radius:8px; background:rgba(224,159,103,0.14); color:#ffd59e;">
+                            <span><i class="fa-solid fa-lock"></i> 1-minute preview ended — unlock below to hear the full song (Verse 2, Bridge &amp; Finale)!</span>
                         </div>
                     </div>
                 </div>
@@ -208,7 +213,7 @@
                         <i class="fa-solid fa-play"></i>
                     </button>
                     <div class="compact-track-body">
-                        <div class="compact-track-title">Version 2 &bull; 1:00 Preview</div>
+                        <div class="compact-track-title">Version 2 &bull; 1:00 Sample Preview</div>
                         <div class="track-custom-progress">
                             <span class="time-current" id="timeCurrent2">0:00</span>
                             <div class="progress-bar-bg">
@@ -217,8 +222,8 @@
                             <span class="time-duration">1:00</span>
                         </div>
                         <audio id="audioEl2" preload="none" controlsList="nodownload noplaybackrate" disablePictureInPicture oncontextmenu="return false;"></audio>
-                        <div class="track-preview-notice" id="previewNotice2" hidden style="margin-top:6px; padding:4px 8px; font-size:0.7rem;">
-                            <span><i class="fa-solid fa-lock"></i> Preview ended. Unlock below.</span>
+                        <div class="track-preview-notice" id="previewNotice2" hidden style="margin-top:7px; padding:6px 10px; font-size:0.76rem; line-height:1.35; border-radius:8px; background:rgba(224,159,103,0.14); color:#ffd59e;">
+                            <span><i class="fa-solid fa-lock"></i> 1-minute preview ended — unlock below to hear the full song (Verse 2, Bridge &amp; Finale)!</span>
                         </div>
                     </div>
                 </div>
@@ -309,6 +314,10 @@
                 otherBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
 
                 if (audioEl.paused) {
+                    if (audioEl.currentTime >= PREVIEW_LIMIT_SECONDS - 0.5) {
+                        audioEl.currentTime = 0;
+                    }
+                    try { audioEl.volume = 1; } catch {}
                     audioEl.play().catch(() => {});
                     playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
                 } else {
@@ -317,6 +326,7 @@
                 }
             };
 
+            const FADE_START = PREVIEW_LIMIT_SECONDS - 4;
             audioEl.ontimeupdate = () => {
                 const cur = audioEl.currentTime;
                 const pct = Math.min(100, (cur / PREVIEW_LIMIT_SECONDS) * 100);
@@ -326,19 +336,30 @@
                 const secs = Math.floor(cur % 60).toString().padStart(2, "0");
                 timeCurrent.textContent = `${mins}:${secs}`;
 
+                if (cur >= FADE_START && cur < PREVIEW_LIMIT_SECONDS) {
+                    try { audioEl.volume = Math.max(0.05, (PREVIEW_LIMIT_SECONDS - cur) / 4); } catch {}
+                } else if (cur < FADE_START) {
+                    try { if (audioEl.volume !== 1) audioEl.volume = 1; } catch {}
+                }
+
                 if (cur >= PREVIEW_LIMIT_SECONDS) {
                     audioEl.pause();
+                    try { audioEl.volume = 1; } catch {}
                     playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
                     previewNotice.hidden = false;
                 }
             };
 
             audioEl.onended = () => {
+                try { audioEl.volume = 1; } catch {}
                 playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
+                previewNotice.hidden = false;
             };
         }
 
         function revealAllPlayers() {
+            const infoBanner = document.getElementById("previewInfoBanner");
+            if (infoBanner) infoBanner.hidden = false;
             document.getElementById("playerCard1").hidden = false;
             document.getElementById("playerCard2").hidden = false;
             document.getElementById("unlockBox").hidden = false;

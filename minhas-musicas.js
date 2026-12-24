@@ -305,19 +305,37 @@ function attachPreviewLimiter(audioEl) {
     if (!audioEl) return;
     audioEl.removeEventListener("timeupdate", audioEl.__limitHandler || (() => {}));
     audioEl.removeEventListener("play", audioEl.__resetHandler || (() => {}));
+    audioEl.removeEventListener("ended", audioEl.__endedHandler || (() => {}));
     audioEl.removeEventListener("contextmenu", audioEl.__contextHandler || (() => {}));
+
+    const FADE_START = PREVIEW_SECONDS - 4;
+    const noticeEl = audioEl.closest(".library-audio-card")?.querySelector(".preview-ended-notice");
 
     const limitHandler = () => {
         if (Number.isNaN(audioEl.currentTime)) return;
-        if (audioEl.currentTime >= PREVIEW_SECONDS) {
+        const cur = audioEl.currentTime;
+        if (cur >= FADE_START && cur < PREVIEW_SECONDS) {
+            try { audioEl.volume = Math.max(0.05, (PREVIEW_SECONDS - cur) / 4); } catch {}
+        } else if (cur < FADE_START) {
+            try { if (audioEl.volume !== 1) audioEl.volume = 1; } catch {}
+        }
+        if (cur >= PREVIEW_SECONDS) {
             audioEl.pause();
+            try { audioEl.volume = 1; } catch {}
+            if (noticeEl) noticeEl.hidden = false;
         }
     };
 
     const resetHandler = () => {
-        if (audioEl.currentTime >= PREVIEW_SECONDS) {
+        if (audioEl.currentTime >= PREVIEW_SECONDS - 0.5) {
             audioEl.currentTime = 0;
         }
+        try { audioEl.volume = 1; } catch {}
+    };
+
+    const endedHandler = () => {
+        try { audioEl.volume = 1; } catch {}
+        if (noticeEl) noticeEl.hidden = false;
     };
 
     const contextHandler = (event) => {
@@ -326,9 +344,11 @@ function attachPreviewLimiter(audioEl) {
 
     audioEl.__limitHandler = limitHandler;
     audioEl.__resetHandler = resetHandler;
+    audioEl.__endedHandler = endedHandler;
     audioEl.__contextHandler = contextHandler;
     audioEl.addEventListener("timeupdate", limitHandler);
     audioEl.addEventListener("play", resetHandler);
+    audioEl.addEventListener("ended", endedHandler);
     audioEl.addEventListener("contextmenu", contextHandler);
 }
 
@@ -836,10 +856,30 @@ function renderLibraryItem(item) {
           `
         : "";
 
+    const toInlineAudioSrc = (rawUrl) => {
+        if (!rawUrl || !item.paid) return rawUrl;
+        if (rawUrl.startsWith("/") || rawUrl.includes(window.location.hostname)) return rawUrl;
+        return apiUrl(`/api/download?url=${encodeURIComponent(rawUrl)}&inline=1`);
+    };
+    const audioSrc1 = toInlineAudioSrc(previewUrl1);
+    const audioSrc2 = toInlineAudioSrc(previewUrl2);
+    const trackLabel1 = item.paid ? "Full Song • Version 1" : "Version 1 • 1-min preview";
+    const trackLabel2 = item.paid ? "Full Song • Version 2" : "Version 2 • 1-min preview";
+    const unpaidPreviewBanner = item.paid
+        ? ""
+        : `<div style="margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; background: rgba(196, 124, 62, 0.12); border: 1px solid rgba(212, 175, 55, 0.32); color: #f5ead1; font-size: 0.84rem; line-height: 1.45;">
+                🎧 <strong>1-minute preview:</strong> complete your <strong>£2.99</strong> order below to unlock both full ~3-minute songs &amp; download them in HD.
+           </div>`;
+    const previewEndedHtml = item.paid
+        ? ""
+        : `<div class="preview-ended-notice" hidden style="margin-top:8px; padding:7px 10px; border-radius:8px; background:rgba(212,175,55,0.14); color:#ffd54d; font-size:0.78rem; line-height:1.35;">
+                🔒 1-minute preview ended — unlock below to hear the full song!
+           </div>`;
+
     const audioControlsAttrs = item.paid ? "" : 'controlsList="nodownload noplaybackrate" disablePictureInPicture';
 
     return `
-        <article class="library-card" data-session-id="${escapeHtml(item.session_id)}">
+        <article class="library-card" data-session-id="${escapeHtml(item.session_id)}" data-paid="${item.paid ? "true" : "false"}">
             <div class="library-card-head">
                 <div>
                     <span class="result-badge">${escapeHtml(item.badge) || "Song ready"}</span>
@@ -854,14 +894,17 @@ function renderLibraryItem(item) {
                 <span><i class="fa-solid fa-wave-square"></i> ${escapeHtml(shortStyle(item.style))}</span>
                 <span><i class="fa-solid fa-microphone-lines"></i> Voice ${normalizeVoiceGender(item.voice_gender)}</span>
             </div>
+            ${unpaidPreviewBanner}
             <div class="library-audios">
                 <div class="library-audio-card">
-                    <strong>Preview 1</strong>
-                    <audio controls ${audioControlsAttrs} src="${escapeHtml(previewUrl1)}"></audio>
+                    <strong>${trackLabel1}</strong>
+                    <audio controls ${audioControlsAttrs} src="${escapeHtml(audioSrc1)}"></audio>
+                    ${previewEndedHtml}
                 </div>
                 <div class="library-audio-card">
-                    <strong>Preview 2</strong>
-                    <audio controls ${audioControlsAttrs} src="${escapeHtml(previewUrl2)}"></audio>
+                    <strong>${trackLabel2}</strong>
+                    <audio controls ${audioControlsAttrs} src="${escapeHtml(audioSrc2)}"></audio>
+                    ${previewEndedHtml}
                 </div>
             </div>
             <div class="library-card-actions">
@@ -954,8 +997,11 @@ function bindLibraryActions() {
             }
         });
 
+        const isCardPaid = card.dataset.paid === "true";
         audios.forEach((audio) => {
-            attachPreviewLimiter(audio);
+            if (!isCardPaid) {
+                attachPreviewLimiter(audio);
+            }
             audio.addEventListener("play", () => {
                 audios.forEach((otherAudio) => {
                     if (otherAudio === audio) return;
