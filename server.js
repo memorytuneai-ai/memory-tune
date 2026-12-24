@@ -2091,6 +2091,65 @@ function buildGiftEmailHtml(gift, session) {
     `);
 }
 
+app.post("/api/support/contact", aiRateLimit, async (req, res) => {
+    try {
+        if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+            return res.status(503).json({ error: "Email service is temporarily unavailable. Please email info@memorytune.co.uk directly." });
+        }
+        const name = String(req.body?.name || "").trim().slice(0, 100);
+        const replyEmail = normalizeEmailAddress(req.body?.email || "");
+        const searchedEmail = normalizeEmailAddress(req.body?.searched_email || "");
+        const message = String(req.body?.message || "").trim().slice(0, 1500);
+
+        if (!isValidEmailAddress(replyEmail)) {
+            return res.status(400).json({ error: "Please enter a valid email address so we can reply to you." });
+        }
+        if (!message) {
+            return res.status(400).json({ error: "Please tell us a few details (such as the name in your song) so we can find it." });
+        }
+
+        const supportTo = normalizeEmailAddress(process.env.SUPPORT_EMAIL || RESEND_REPLY_TO_EMAIL || "info@memorytune.co.uk");
+        const html = `
+            <div style="font-family:Arial,Helvetica,sans-serif;background:#f7f5f0;color:#1f1916;padding:24px;">
+                <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e5dec9;border-radius:16px;padding:28px;">
+                    <h2 style="margin:0 0 16px;color:#1f1916;">Help finding a song (My Songs page)</h2>
+                    <p style="margin:0 0 8px;"><strong>Customer name:</strong> ${escapeHtml(name || "Not provided")}</p>
+                    <p style="margin:0 0 8px;"><strong>Reply-to email:</strong> <a href="mailto:${escapeHtml(replyEmail)}">${escapeHtml(replyEmail)}</a></p>
+                    ${searchedEmail && searchedEmail !== replyEmail ? `<p style="margin:0 0 8px;"><strong>Searched email:</strong> ${escapeHtml(searchedEmail)}</p>` : ""}
+                    <div style="margin-top:16px;padding:16px;background:#faf8f4;border-left:3px solid #c47c3e;border-radius:8px;white-space:pre-wrap;line-height:1.55;">${escapeHtml(message)}</div>
+                    <p style="margin:18px 0 0;font-size:13px;color:#6b625c;">Simply click Reply in your email client to respond directly to ${escapeHtml(replyEmail)}.</p>
+                </div>
+            </div>
+        `;
+
+        const resp = await fetch("https://api.resend.com/emails", {
+            method: "POST",
+            headers: {
+                Authorization: `Bearer ${RESEND_API_KEY}`,
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                from: RESEND_FROM_EMAIL,
+                to: [supportTo],
+                reply_to: replyEmail,
+                subject: `[Memory Tune Support] Help finding song — ${name || replyEmail}`,
+                html,
+            }),
+        });
+
+        if (!resp.ok) {
+            const errText = await resp.text().catch(() => "");
+            console.error("[support-contact] Resend error:", resp.status, errText);
+            return res.status(502).json({ error: "Could not send your message right now. Please email info@memorytune.co.uk." });
+        }
+
+        return res.json({ ok: true });
+    } catch (err) {
+        console.error("[support-contact] Exception:", err);
+        return res.status(500).json({ error: "Could not send your message right now." });
+    }
+});
+
 app.post("/api/gift-email/schedule", (req, res) => {
     const sessionId = String(req.body?.session_id || "").trim();
     const recipientEmail = normalizeEmailAddress(req.body?.recipient_email || "");
@@ -3173,10 +3232,10 @@ app.get("/api/music-library", (req, res) => {
         }
     }
 
-    if (triggeredEmail) {
+    if (triggeredEmail && secureMatches.size === 0 && !customerEmail) {
         return res.status(403).json({ error: "For your security, we just sent a magic link to your email to access your older songs." });
     }
-    if (missingEmailCount > 0 && secureMatches.size === 0) {
+    if (missingEmailCount > 0 && secureMatches.size === 0 && !customerEmail) {
         return res.status(403).json({ error: "We found your songs, but we need your unique session link to show them. Please check the email we sent you when your song was ready." });
     }
 

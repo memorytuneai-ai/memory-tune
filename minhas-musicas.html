@@ -107,6 +107,83 @@
                 padding-top: 10px !important;
             }
         }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        .library-not-found-card {
+            margin-top: 18px;
+            padding: 28px 24px;
+            border-radius: 22px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid rgba(31, 25, 22, 0.1);
+            box-shadow: 0 12px 30px rgba(31, 25, 22, 0.06);
+            text-align: center;
+            color: #1f1916;
+        }
+
+        .library-not-found-card .nf-icon {
+            font-size: 1.9rem;
+            color: #c47c3e;
+            margin-bottom: 10px;
+        }
+
+        .library-not-found-card h3 {
+            font-size: 1.35rem;
+            color: #1f1916;
+            margin: 0 0 8px;
+        }
+
+        .library-not-found-card > p {
+            color: #574f4a;
+            font-size: 0.95rem;
+            line-height: 1.55;
+            max-width: 54ch;
+            margin: 0 auto 18px;
+        }
+
+        .support-contact-panel {
+            margin: 18px auto 0;
+            max-width: 520px;
+            text-align: left;
+            padding: 20px;
+            border-radius: 16px;
+            background: #faf7f2;
+            border: 1px solid rgba(196, 124, 62, 0.28);
+        }
+
+        .support-contact-form {
+            display: grid;
+            gap: 12px;
+        }
+
+        .support-contact-form label {
+            display: grid;
+            gap: 5px;
+            font-size: 0.84rem;
+            font-weight: 600;
+            color: #2c2420;
+        }
+
+        .support-contact-form input,
+        .support-contact-form textarea {
+            width: 100%;
+            padding: 11px 13px;
+            border-radius: 10px;
+            border: 1px solid rgba(31, 25, 22, 0.18);
+            background: #ffffff;
+            color: #1f1916;
+            font-family: inherit;
+            font-size: 0.92rem;
+            box-sizing: border-box;
+        }
+
+        .support-contact-form input:focus,
+        .support-contact-form textarea:focus {
+            outline: none;
+            border-color: #c47c3e;
+        }
     </style>
 </head>
 
@@ -145,43 +222,55 @@
                 <div class="library-toolbar">
                     <div>
                         <h2>My songs</h2>
-                        <p id="libraryIntro">Loading your library...</p>
+                        <p id="libraryIntro">Enter your email below to open your songs.</p>
                     </div>
-                    <a href="/ocasioes" class="btn btn-primary">Create a new song</a>
                 </div>
 
                 <form id="libraryRecoveryForm" class="library-recovery-form">
                     <div class="library-recovery-copy">
-                        <strong style="color: #1f1916;">Can't find your song?</strong>
-                        <p>Use the same email address from your order to recover both pending and paid sessions.</p>
+                        <strong style="color: #1f1916;">Find your songs</strong>
+                        <p>Simply enter the email address you used when creating your song to listen, complete your order, or download your tracks.</p>
                     </div>
                     <div class="library-recovery-fields">
                         <label class="library-recovery-field">
-                            <span>Order Email</span>
+                            <span>Email used when creating your song</span>
                             <input id="libraryRecoveryPhone" type="email" inputmode="email" autocomplete="email"
                                 placeholder="Example: your.name@example.com">
                         </label>
-                        <button type="submit" class="btn btn-outline">Find my songs</button>
+                        <button type="submit" class="btn btn-primary">Find my songs</button>
                     </div>
                 </form>
 
                 <p id="libraryStatus" class="builder-status" hidden></p>
 
-                <div id="libraryEmpty" class="library-empty" hidden>
-                    <div>
-                        <i class="fa-solid fa-music"></i>
-                        <h3>No songs found yet</h3>
-                        <p>As soon as you generate your first preview, it will appear here along with its status and
-                            available actions.</p>
-                <a href="/ocasioes" class="btn btn-primary">Create my first song</a>
-                    </div>
-                </div>
+                <div id="libraryEmpty" class="library-not-found-card" hidden>
+                    <div class="nf-icon"><i class="fa-regular fa-envelope-open"></i></div>
+                    <h3 id="libraryEmptyTitle">We couldn't find any songs for that email</h3>
+                    <p id="libraryEmptyDesc">Please check for any typos or try another email address. If you still can't find your song, send us a quick message below and our team will locate it for you.</p>
+                    <button type="button" id="toggleSupportFormBtn" class="btn btn-primary">
+                        <i class="fa-regular fa-paper-plane"></i>&nbsp; Send us a message
+                    </button>
 
-                <div id="libraryCouponBanner" class="library-coupon-banner" hidden>
-                    <div class="coupon-banner-content">
-                        <h3><i class="fa-solid fa-gift"></i> A Gift For Your Next Song</h3>
-                        <p>Thank you for your purchase! Use this code on your next song to get <strong>£10.00 OFF</strong> (Valid for 30 days).</p>
-                        <div class="coupon-code-box" id="libraryCouponCodeDisplay"></div>
+                    <div id="supportContactPanel" class="support-contact-panel" hidden>
+                        <form id="librarySupportForm" class="support-contact-form">
+                            <label>
+                                <span>Your name</span>
+                                <input type="text" id="supportName" name="name" placeholder="Example: Sarah" required>
+                            </label>
+                            <label>
+                                <span>Your email address (so we can reply)</span>
+                                <input type="email" id="supportEmail" name="email" placeholder="your.name@example.com" required>
+                            </label>
+                            <label>
+                                <span>Details to help us find your song</span>
+                                <textarea id="supportMessage" name="message" rows="3" maxlength="1500"
+                                    placeholder="Tell us the name featured in the song, the occasion, or roughly when you created it..." required></textarea>
+                            </label>
+                            <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:4px;">
+                                <button type="submit" class="btn btn-primary">Send message to our team</button>
+                                <span id="librarySupportStatus" style="font-size:0.88rem;font-weight:600;"></span>
+                            </div>
+                        </form>
                     </div>
                 </div>
 
@@ -207,7 +296,7 @@
         </div>
     </footer>
 
-    <script src="minhas-musicas.js?v=20261223-v2"></script>
+    <script src="minhas-musicas.js?v=20261224-v1"></script>
 </body>
 
 </html>

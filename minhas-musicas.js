@@ -1350,52 +1350,111 @@ async function loadLibrary() {
 
     if (!items.length) {
         if (libraryGrid) libraryGrid.hidden = true;
-        if (libraryEmpty) libraryEmpty.hidden = false;
+        if (libraryEmpty) libraryEmpty.hidden = true;
         if (libraryIntro) {
             libraryIntro.textContent = shouldRetryAfterPayment
-                ? "We are still looking for your paid song. If payment was just confirmed, please wait a little and refresh the page."
-                : "We have not found saved songs in this library yet.";
+                ? "We are still looking for your paid song. If payment was just confirmed, please wait a moment or enter your order email below."
+                : "Enter your email below to open your songs.";
         }
         return;
     }
 
     if (libraryIntro) {
-        libraryIntro.textContent = `${items.length} ${items.length === 1 ? "song found" : "songs found"} in this temporary library.`;
+        libraryIntro.textContent = `${items.length} ${items.length === 1 ? "song found" : "songs found"} in your library.`;
     }
 
     libraryGrid.innerHTML = items.map(renderLibraryItem).join("");
     libraryGrid.hidden = false;
-    libraryEmpty.hidden = true;
+    if (libraryEmpty) libraryEmpty.hidden = true;
 
-    const banner = document.getElementById("libraryCouponBanner");
-    const codeDisplay = document.getElementById("libraryCouponCodeDisplay");
-    const couponItem = items.find((i) => i.nextPurchaseCoupon);
-    if (couponItem && banner && codeDisplay) {
-        codeDisplay.textContent = couponItem.nextPurchaseCoupon;
-        banner.hidden = false;
-    } else if (banner) {
-        banner.hidden = true;
-    }
     if (shouldRetryAfterPayment) {
-        setLibraryStatus("Your song was found and the library is now updated.");
+        setLibraryStatus("Your song was found and your library is ready.");
     } else {
         setLibraryStatus("");
     }
     bindLibraryActions();
 }
 
+let lastSearchedEmail = "";
+const libraryEmptyTitle = document.getElementById("libraryEmptyTitle");
+const toggleSupportFormBtn = document.getElementById("toggleSupportFormBtn");
+const supportContactPanel = document.getElementById("supportContactPanel");
+const librarySupportForm = document.getElementById("librarySupportForm");
+const supportEmailInput = document.getElementById("supportEmail");
+const librarySupportStatus = document.getElementById("librarySupportStatus");
+
+toggleSupportFormBtn?.addEventListener("click", () => {
+    if (!supportContactPanel) return;
+    supportContactPanel.hidden = !supportContactPanel.hidden;
+    if (!supportContactPanel.hidden) {
+        if (supportEmailInput && !supportEmailInput.value && lastSearchedEmail) {
+            supportEmailInput.value = lastSearchedEmail;
+        }
+        document.getElementById("supportName")?.focus();
+    }
+});
+
+librarySupportForm?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const submitBtn = librarySupportForm.querySelector('button[type="submit"]');
+    const name = String(document.getElementById("supportName")?.value || "").trim();
+    const email = String(supportEmailInput?.value || "").trim();
+    const message = String(document.getElementById("supportMessage")?.value || "").trim();
+
+    if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = "Sending...";
+    }
+    if (librarySupportStatus) {
+        librarySupportStatus.style.color = "#574f4a";
+        librarySupportStatus.textContent = "";
+    }
+
+    try {
+        const resp = await fetch(apiUrl("/api/support/contact"), {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+                name,
+                email,
+                searched_email: lastSearchedEmail,
+                message,
+            }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) throw new Error(data.error || "Could not send message.");
+
+        if (librarySupportStatus) {
+            librarySupportStatus.style.color = "#15803d";
+            librarySupportStatus.textContent = "✓ Message sent! Our team will reply to your email shortly.";
+        }
+        const msgEl = document.getElementById("supportMessage");
+        if (msgEl) msgEl.value = "";
+        if (submitBtn) submitBtn.textContent = "Message sent";
+    } catch (err) {
+        if (librarySupportStatus) {
+            librarySupportStatus.style.color = "#dc2626";
+            librarySupportStatus.textContent = err.message || "Could not send message right now.";
+        }
+        if (submitBtn) submitBtn.textContent = "Send message to our team";
+    } finally {
+        if (submitBtn) submitBtn.disabled = false;
+    }
+});
+
 if (libraryRecoveryForm) {
     libraryRecoveryForm.addEventListener("submit", async (event) => {
         event.preventDefault();
         const raw = String(libraryRecoveryPhone?.value || "").trim().toLowerCase();
         if (!raw || !raw.includes("@")) {
-            setLibraryStatus("Enter the same email address used in your order.", true);
+            setLibraryStatus("Please enter the email address you used when creating your song.", true);
             libraryRecoveryPhone?.focus();
             return;
         }
 
+        lastSearchedEmail = raw;
         localStorage.setItem("ss_customer_email", raw);
-        setLibraryStatus("We are looking for your songs using that email address...");
+        setLibraryStatus("Looking up your songs...");
 
         try {
             const response = await fetch(apiUrl(`/api/music-library?customer_email=${encodeURIComponent(raw)}`));
@@ -1407,14 +1466,25 @@ if (libraryRecoveryForm) {
             currentLibraryItems = items;
             if (!items.length) {
                 libraryGrid.hidden = true;
-                libraryEmpty.hidden = false;
-                libraryIntro.textContent = "No songs found for that email address yet.";
-                setLibraryStatus("No songs found for " + raw + ".", true);
+                if (libraryEmptyTitle) {
+                    libraryEmptyTitle.textContent = `We couldn't find any songs for ${raw}`;
+                }
+                if (supportEmailInput) {
+                    supportEmailInput.value = raw;
+                }
+                if (supportContactPanel) {
+                    supportContactPanel.hidden = true;
+                }
+                if (libraryEmpty) libraryEmpty.hidden = false;
+                if (libraryIntro) libraryIntro.textContent = "No songs found for that email address.";
+                setLibraryStatus("");
                 return;
             }
-            libraryEmpty.hidden = true;
+            if (libraryEmpty) libraryEmpty.hidden = true;
             libraryGrid.hidden = false;
-            libraryIntro.textContent = `Showing ${items.length} song${items.length === 1 ? "" : "s"} linked to ${raw}.`;
+            if (libraryIntro) {
+                libraryIntro.textContent = `Showing ${items.length} song${items.length === 1 ? "" : "s"} linked to ${raw}.`;
+            }
             libraryGrid.innerHTML = items.map(renderLibraryItem).join("");
             setLibraryStatus("");
             bindLibraryActions();
@@ -1426,7 +1496,7 @@ if (libraryRecoveryForm) {
 
 (async () => {
     try {
-        await loadLibrary();
+        await loadLibrary().catch(() => {});
         if (!currentLibraryItems.length) {
             let savedEmail = localStorage.getItem("ss_customer_email") || "";
             if (!savedEmail) {
@@ -1439,9 +1509,11 @@ if (libraryRecoveryForm) {
                 const items = Array.isArray(data.items) ? data.items : [];
                 if (response.ok && items.length) {
                     currentLibraryItems = items;
-                    libraryEmpty.hidden = true;
+                    if (libraryEmpty) libraryEmpty.hidden = true;
                     libraryGrid.hidden = false;
-                    libraryIntro.textContent = `Showing ${items.length} song${items.length === 1 ? "" : "s"} linked to ${savedEmail}.`;
+                    if (libraryIntro) {
+                        libraryIntro.textContent = `Showing ${items.length} song${items.length === 1 ? "" : "s"} linked to ${savedEmail}.`;
+                    }
                     libraryGrid.innerHTML = items.map(renderLibraryItem).join("");
                     setLibraryStatus("");
                     bindLibraryActions();
@@ -1449,9 +1521,8 @@ if (libraryRecoveryForm) {
             }
         }
     } catch (error) {
-        setLibraryStatus(error.message || "We could not load your library right now.", true);
-        libraryGrid.hidden = true;
-        libraryEmpty.hidden = false;
+        if (libraryGrid) libraryGrid.hidden = true;
+        if (libraryEmpty) libraryEmpty.hidden = true;
     }
 })();
 
