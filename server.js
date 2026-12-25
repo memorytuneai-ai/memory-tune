@@ -1807,11 +1807,52 @@ function buildVideoReadyEmailHtml(session, baseUrl) {
     `;
 }
 
+function htmlToPlainText(html) {
+    return String(html || "")
+        .replace(/<style[\s\S]*?<\/style>/gi, "")
+        .replace(/<a\s+[^>]*href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi, (_, href, text) => {
+            const cleanText = String(text || "").replace(/<[^>]+>/g, "").trim();
+            return cleanText && cleanText !== href ? `${cleanText} ( ${href} )` : href;
+        })
+        .replace(/<br\s*\/?>/gi, "\n")
+        .replace(/<\/(p|div|h1|h2|h3|li)>/gi, "\n\n")
+        .replace(/<[^>]+>/g, "")
+        .replace(/&nbsp;/gi, " ")
+        .replace(/&bull;/gi, "•")
+        .replace(/&amp;/gi, "&")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;/gi, "'")
+        .replace(/[ \t]+\n/g, "\n")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+}
+
+function extractEmailFromHeader(raw) {
+    const str = String(raw || "").trim();
+    const angle = str.match(/<([^>]+)>/);
+    return normalizeEmailAddress(angle ? angle[1] : str);
+}
+
+function getAlignedReplyTo() {
+    const fromAddr = extractEmailFromHeader(RESEND_FROM_EMAIL);
+    const replyAddr = extractEmailFromHeader(RESEND_REPLY_TO_EMAIL);
+    if (!fromAddr) return replyAddr || undefined;
+    const fromDomain = fromAddr.split("@")[1] || "";
+    const replyDomain = replyAddr.split("@")[1] || "";
+    if (replyAddr && replyDomain && replyDomain === fromDomain) {
+        return replyAddr;
+    }
+    return fromAddr;
+}
+
 async function sendVideoReadyEmail(session, baseUrl) {
     if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) return { skipped: true, reason: "email_disabled" };
     if (!isValidEmailAddress(session.customerEmail)) return { skipped: true, reason: "invalid_email" };
 
     const to = normalizeEmailAddress(session.customerEmail);
+    const html = buildVideoReadyEmailHtml(session, baseUrl);
     const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -1821,9 +1862,10 @@ async function sendVideoReadyEmail(session, baseUrl) {
         body: JSON.stringify({
             from: RESEND_FROM_EMAIL,
             to: [to],
-            reply_to: RESEND_REPLY_TO_EMAIL || undefined,
-            subject: "🎬 Your Memory Tune video is ready to download!",
-            html: buildVideoReadyEmailHtml(session, baseUrl),
+            reply_to: getAlignedReplyTo(),
+            subject: "Your Memory Tune video is ready to download",
+            html,
+            text: htmlToPlainText(html),
         }),
     });
 
@@ -1854,6 +1896,7 @@ async function sendVideoReadyEmailIfEligible(sessionId, baseUrl) {
 
 async function sendMusicReadyEmail(session, baseUrl) {
     const to = normalizeEmailAddress(session.customerEmail);
+    const html = buildMusicReadyEmailHtml(session, baseUrl);
     const response = await fetch("https://api.resend.com/emails", {
         method: "POST",
         headers: {
@@ -1863,9 +1906,10 @@ async function sendMusicReadyEmail(session, baseUrl) {
         body: JSON.stringify({
             from: RESEND_FROM_EMAIL,
             to: [to],
-            reply_to: RESEND_REPLY_TO_EMAIL || undefined,
+            reply_to: getAlignedReplyTo(),
             subject: "Your Memory Tune song is ready",
-            html: buildMusicReadyEmailHtml(session, baseUrl),
+            html,
+            text: htmlToPlainText(html),
         }),
     });
 
@@ -1954,23 +1998,7 @@ function emailShell(innerHtml) {
 }
 
 function buildPaidThankYouEmailHtml(session) {
-    const name = escapeHtml(session.clientName || "there");
-    const dl1 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl1)}`);
-    const dl2 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl2)}`);
-    const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
-    return emailShell(`
-        <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
-        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">Thank you for your order 💛</h1>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#eadfbf;">It was a pleasure to turn your story into music. Your two full-length songs are ready to download below.</p>
-        <div style="background:#f7f7f7;padding:24px;border-radius:12px;color:#333333;margin:0 0 24px;">
-            <h3 style="margin:0 0 16px;font-size:18px;color:#111111;">Download your songs</h3>
-            <p style="margin:0 0 12px;font-size:15px;">🎵 <strong>Version 1:</strong> <a href="${dl1}" style="color:#0056b3;font-weight:bold;text-decoration:none;">Download Version 1</a></p>
-            <p style="margin:0 0 20px;font-size:15px;">🎵 <strong>Version 2:</strong> <a href="${dl2}" style="color:#0056b3;font-weight:bold;text-decoration:none;">Download Version 2</a></p>
-            <p style="margin:0;font-size:14px;line-height:1.5;"><strong>Please note:</strong> your download links stay available for around 14 days, so do save your songs to your device soon.</p>
-        </div>
-        <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also find your songs at any time here:</p>
-        <p style="margin:0;"><strong><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;">Open My Songs</a></strong></p>
-    `);
+    return buildMusicReadyEmailHtml(session, GLOBAL_BASE_URL);
 }
 
 function buildPendingReminderEmailHtml(session) {
@@ -1978,11 +2006,12 @@ function buildPendingReminderEmailHtml(session) {
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
     return emailShell(`
         <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
-        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">Your songs are ready and waiting 🎶</h1>
-        <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#eadfbf;">We created two personalised versions of your song, and they are ready for you to enjoy. For just <strong style="color:#ffd54d;">£2.99</strong>, you can unlock both full-length songs in high quality and download them to keep.</p>
-        <p style="margin:0 0 28px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:30px;">Complete my order</a></p>
-        <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#c8c8c8;">Or copy this link into your browser:</p>
-        <p style="margin:0;font-size:14px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
+        <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#fff5dc;">Your personalised songs are ready</h1>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#eadfbf;">We finished composing two unique versions of your story at Memory Tune, and they are saved in your personal library waiting for you.</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#eadfbf;">Whenever you are ready, you can listen to your previews and unlock both full-length tracks in high quality (£2.99) to download and keep forever:</p>
+        <p style="margin:0 0 26px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Open My Songs</a></p>
+        <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#c8c8c8;">Or open this link directly in your browser:</p>
+        <p style="margin:0;font-size:13px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
     `);
 }
 
@@ -1991,12 +2020,12 @@ function buildLastDayReminderEmailHtml(session) {
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
     return emailShell(`
         <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
-        <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">Last chance to keep your songs ⏳</h1>
-        <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#eadfbf;">Just a gentle reminder that your two personalised Memory Tune songs will be <strong style="color:#ffd54d;">removed in 24 hours</strong>.</p>
-        <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#eadfbf;">Unlock both full-length tracks in high quality today for just <strong style="color:#ffd54d;">£2.99</strong> and download them to keep forever.</p>
-        <p style="margin:0 0 28px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:16px;text-decoration:none;padding:14px 28px;border-radius:30px;">Unlock my songs (£2.99)</a></p>
-        <p style="margin:0 0 8px;font-size:14px;line-height:1.6;color:#c8c8c8;">Or copy this link into your browser:</p>
-        <p style="margin:0;font-size:14px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
+        <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#fff5dc;">Your saved songs expire tomorrow</h1>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#eadfbf;">Just a gentle note that your two personalised Memory Tune songs will be automatically removed from temporary storage in <strong style="color:#ffd54d;">24 hours</strong>.</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#eadfbf;">If you would still like to keep them, you can listen again and unlock both full-length HD tracks (£2.99) from your personal library today:</p>
+        <p style="margin:0 0 26px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Open My Songs</a></p>
+        <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#c8c8c8;">Or open this link directly in your browser:</p>
+        <p style="margin:0;font-size:13px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
     `);
 }
 
@@ -2022,13 +2051,15 @@ async function sendLastDayReminders() {
         if (remainingMs <= 0 || remainingMs > ONE_DAY_MS) continue;
 
         try {
+            const html = buildLastDayReminderEmailHtml(s);
             const payload = {
                 from: RESEND_FROM_EMAIL,
                 to: [email],
-                subject: "Last chance – your Memory Tune songs expire tomorrow (£2.99) 🎶",
-                html: buildLastDayReminderEmailHtml(s),
+                reply_to: getAlignedReplyTo(),
+                subject: "Your personalised Memory Tune songs expire tomorrow",
+                html,
+                text: htmlToPlainText(html),
             };
-            if (RESEND_REPLY_TO_EMAIL) payload.reply_to = RESEND_REPLY_TO_EMAIL;
 
             const resp = await fetch("https://api.resend.com/emails", {
                 method: "POST",
@@ -2212,13 +2243,15 @@ async function processScheduledGiftEmails() {
         if (!sendAtMs || Number.isNaN(sendAtMs) || sendAtMs > now) continue;
 
         try {
+            const html = buildGiftEmailHtml(gift, s);
             const payload = {
                 from: RESEND_FROM_EMAIL,
                 to: [normalizeEmailAddress(gift.recipientEmail)],
-                subject: `A special musical gift from ${gift.senderName || s.clientName || "someone special"} 🎁`,
-                html: buildGiftEmailHtml(gift, s),
+                reply_to: getAlignedReplyTo(),
+                subject: `A personalised song created for you by ${gift.senderName || s.clientName || "someone special"}`,
+                html,
+                text: htmlToPlainText(html),
             };
-            if (RESEND_REPLY_TO_EMAIL) payload.reply_to = RESEND_REPLY_TO_EMAIL;
 
             const resp = await fetch("https://api.resend.com/emails", {
                 method: "POST",
@@ -2293,25 +2326,37 @@ app.post("/api/admin/orders/send-email", requireAdminAuth, async (req, res) => {
 
         const to = normalizeEmailAddress(session.customerEmail);
         const subject = isPaid
-            ? "Thank you for your order – your Memory Tune songs are ready to download 🎶"
-            : "Your Memory Tune songs are ready – unlock them for just £2.99 🎵";
+            ? "Your Memory Tune songs are ready to download"
+            : "Your personalised Memory Tune songs are ready";
         const html = isPaid ? buildPaidThankYouEmailHtml(session) : buildPendingReminderEmailHtml(session);
 
         const response = await fetch("https://api.resend.com/emails", {
             method: "POST",
             headers: { Authorization: `Bearer ${RESEND_API_KEY}`, "Content-Type": "application/json" },
-            body: JSON.stringify({ from: RESEND_FROM_EMAIL, to: [to], reply_to: RESEND_REPLY_TO_EMAIL || undefined, subject, html }),
+            body: JSON.stringify({
+                from: RESEND_FROM_EMAIL,
+                to: [to],
+                reply_to: getAlignedReplyTo(),
+                subject,
+                html,
+                text: htmlToPlainText(html),
+            }),
         });
         if (!response.ok) {
             const errorText = await response.text().catch(() => "");
             return res.status(502).json({ error: errorText || "Resend rejected the e-mail." });
         }
+        const resendResult = await response.json().catch(() => ({}));
 
-        const mark = { adminEmailSentAt: new Date().toISOString(), adminEmailKind: isPaid ? "thank_you" : "reminder" };
+        const mark = {
+            adminEmailSentAt: new Date().toISOString(),
+            adminEmailKind: isPaid ? "thank_you" : "reminder",
+            adminEmailResendId: resendResult?.id || null,
+        };
         upsertTempMusicSession(sessionId, mark);
         if (isPaid) upsertPaidMusicSession(sessionId, mark);
 
-        return res.json({ ok: true, kind: mark.adminEmailKind, to });
+        return res.json({ ok: true, kind: mark.adminEmailKind, to, resend_id: resendResult?.id || null });
     } catch (error) {
         return res.status(500).json({ error: error.message || "Could not send e-mail." });
     }
