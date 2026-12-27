@@ -42,13 +42,8 @@ const PAYPAL_CLIENT_ID = process.env.PAYPAL_CLIENT_ID || "";
 const PAYPAL_CLIENT_SECRET = process.env.PAYPAL_CLIENT_SECRET || "";
 const PAYPAL_ENV = String(process.env.PAYPAL_ENV || "sandbox").toLowerCase() === "live" ? "live" : "sandbox";
 
-// Discount Coupons Configuration
-// Define coupons here. Type can be "percent" (percentage discount) or "fixed" (fixed amount discount in GBP).
-const VALID_COUPONS = {
-    "VINI10": { type: "percent", value: 10 },
-    "MEMORY5": { type: "fixed", value: 5.00 },
-    // Add more coupons here or move to env variable for production
-};
+// Discount Coupons Configuration (legacy £14.99-era coupons disabled for £2.99 flat pricing)
+const VALID_COUPONS = {};
 const ADMIN_SECRET = process.env.ADMIN_SECRET || "";
 
 const LEGACY_PAYPAL_PRICE_GBP = Number(process.env.PAYPAL_PRICE_GBP || 2.99);
@@ -1140,6 +1135,23 @@ function serializeMusicSession(session, sessionId) {
     const audioUrl1 = session.downloadUrl1 || "";
     const audioUrl2 = session.downloadUrl2 || "";
     const previewLocked = !isPaid && Boolean(session.previewLocked);
+    const buildUnpaidPreviewProxyUrl = (version, hasTrack, conversionId) => {
+        if (!hasTrack && !conversionId) return "";
+        const qs = new URLSearchParams({
+            session_id: resolvedSessionId,
+            version: String(version),
+        });
+        if (conversionId) qs.set("conversion_id", conversionId);
+        return `/api/music/proxy-preview?${qs.toString()}`;
+    };
+
+    const safePreviewUrl1 = isPaid
+        ? audioUrl1
+        : buildUnpaidPreviewProxyUrl(1, Boolean(audioUrl1), session.conversionId1 || "");
+    const safePreviewUrl2 = isPaid
+        ? audioUrl2
+        : buildUnpaidPreviewProxyUrl(2, Boolean(audioUrl2), session.conversionId2 || "");
+
     return {
         session_id: resolvedSessionId,
         customer_key: session.customerKey || "",
@@ -1153,12 +1165,12 @@ function serializeMusicSession(session, sessionId) {
         title: session.title || "Your song is ready",
         subtitle: session.subtitle || "We found your saved session.",
         badge: session.badge || "Song ready",
-        preview_url_1: audioUrl1,
-        preview_url_2: audioUrl2,
+        preview_url_1: safePreviewUrl1,
+        preview_url_2: safePreviewUrl2,
         download_url_1: isPaid ? audioUrl1 : "",
         download_url_2: isPaid ? audioUrl2 : "",
-        video_url_1: session.videoUrl1 || "",
-        video_url_2: session.videoUrl2 || "",
+        video_url_1: isPaid ? (session.videoUrl1 || "") : "",
+        video_url_2: isPaid ? (session.videoUrl2 || "") : "",
         video_task_id_1: session.videoTaskId1 || "",
         video_task_id_2: session.videoTaskId2 || "",
         preview_locked: previewLocked,
@@ -2740,7 +2752,8 @@ app.get("/api/music/status", async (req, res) => {
         const rawStatus = normalizeSunoStatus(taskPayload);
         const actualAudioUrl = resolveSunoAudioUrl(taskPayload, conversionId);
         const safeStatus = actualAudioUrl ? "COMPLETED" : rawStatus;
-        const debug = req.query.debug === "1";
+        const adminToken = req.headers["authorization"]?.replace("Bearer ", "") || req.query.admin_secret;
+        const debug = req.query.debug === "1" && Boolean(ADMIN_SECRET && adminToken === ADMIN_SECRET);
 
         const sessionId = req.query.session_id || "";
         const paidSession = sessionId ? (getPaidMusicSession(sessionId) || getTempMusicSession(sessionId)) : null;
@@ -2774,24 +2787,37 @@ app.get("/api/music/status", async (req, res) => {
 
 app.get("/api/music/proxy-preview", async (req, res) => {
     try {
-        const conversionId = req.query.conversion_id;
-        const sessionId = req.query.session_id;
+        const sessionId = String(req.query.session_id || "").trim();
+        const version = Number(req.query.version || 1) === 2 ? 2 : 1;
+        const storedSession = sessionId ? (getPaidMusicSession(sessionId) || getTempMusicSession(sessionId)) : null;
+        const conversionId = String(
+            req.query.conversion_id ||
+            (version === 2 ? storedSession?.conversionId2 : storedSession?.conversionId1) ||
+            ""
+        ).trim();
 
-        if (!conversionId) return res.status(400).json({ error: "Missing conversion_id" });
+        let audioUrl = "";
+        let trackDuration = 0;
 
-        const parsed = parseSunoVariantId(conversionId);
-        const response = await fetch("https://api.kie.ai/api/v1/jobs/recordInfo?taskId=" + encodeURIComponent(parsed.taskId), {
-            headers: { Authorization: "Bearer " + KIE_SUNO_API_KEY }
-        });
-        const data = await response.json();
-        const taskPayload = data?.data || data;
-        const audioUrl = resolveSunoAudioUrl(taskPayload, conversionId);
-        const previewTrack = extractSunoTracks(taskPayload)[parsed.index] || extractSunoTracks(taskPayload)[0] || {};
-        const trackDuration = Number(previewTrack.duration || 0);
+        if (conversionId) {
+            const parsed = parseSunoVariantId(conversionId);
+            const response = await fetch("https://api.kie.ai/api/v1/jobs/recordInfo?taskId=" + encodeURIComponent(parsed.taskId), {
+                headers: { Authorization: "Bearer " + KIE_SUNO_API_KEY }
+            });
+            const data = await response.json().catch(() => ({}));
+            const taskPayload = data?.data || data;
+            audioUrl = resolveSunoAudioUrl(taskPayload, conversionId) || "";
+            const previewTrack = extractSunoTracks(taskPayload)[parsed.index] || extractSunoTracks(taskPayload)[0] || {};
+            trackDuration = Number(previewTrack.duration || 0);
+        }
+
+        if (!audioUrl && storedSession) {
+            audioUrl = (version === 2 ? storedSession.downloadUrl2 : storedSession.downloadUrl1) || "";
+        }
 
         if (!audioUrl) return res.status(404).json({ error: "Audio not ready" });
 
-        const isPaid = Boolean((getPaidMusicSession(sessionId) || getTempMusicSession(sessionId))?.paid);
+        const isPaid = Boolean(storedSession?.paid || (sessionId && paidSessions.get(sessionId)?.paid));
 
         const isHttps = audioUrl.startsWith('https');
         const getLib = isHttps ? require('https') : require('http');
@@ -2810,7 +2836,7 @@ app.get("/api/music/proxy-preview", async (req, res) => {
                 const PREVIEW_SECONDS_LIMIT = 62;
                 const MAX_BYTES = (contentLength > 0 && trackDuration > PREVIEW_SECONDS_LIMIT)
                     ? Math.floor(contentLength * (PREVIEW_SECONDS_LIMIT / trackDuration))
-                    : (contentLength > 0 ? contentLength : 1600000);
+                    : 1450000;
                 let downloaded = 0;
                 
                 proxyRes.on('data', (chunk) => {
@@ -3647,19 +3673,7 @@ app.post("/api/payment/create", async (req, res) => {
         });
 
         const coupon = resolveCoupon(couponCode);
-        const finalPrice = calculateDiscountedPrice(PAYPAL_PRICE_GBP, coupon);
-
-        // 100% FREE BYPASS for PayPal (if coupon covers entire amount)
-        if (finalPrice === 0) {
-            markPaid(sessionId, { paymentId: `coupon_${couponCode}`, status: "COMPLETED" });
-            upsertTempMusicSession(sessionId, {
-                paypalOrderId: `free_${Date.now()}`,
-                paypalOrderStatus: "COMPLETED"
-            });
-            const freeSession = getTempMusicSession(sessionId) || getPaidMusicSession(sessionId);
-            if (freeSession) upsertOrderReportFromSession(freeSession);
-            return res.json({ order_id: `free_${Date.now()}` }); // Client should handle this ID to skip PayPal popup
-        }
+        const finalPrice = Math.max(0.30, calculateDiscountedPrice(PAYPAL_PRICE_GBP, coupon));
 
         const accessToken = await getPayPalAccessToken();
         const orderPayload = {
@@ -3707,15 +3721,8 @@ app.post("/api/payment/create", async (req, res) => {
 function resolveCoupon(code) {
     if (!code || typeof code !== "string") return null;
     const upperCode = code.trim().toUpperCase();
-    
     if (VALID_COUPONS[upperCode]) {
         return { code: upperCode, ...VALID_COUPONS[upperCode] };
-    }
-    
-    const dyn = dynamicCoupons.get(upperCode);
-    if (dyn && !dyn.used) {
-        if (dyn.expiresAt && Date.now() > dyn.expiresAt) return null;
-        return { code: upperCode, type: dyn.type, value: dyn.value, isDynamic: true };
     }
     return null;
 }
@@ -3809,21 +3816,7 @@ app.post("/api/payment/stripe/create", async (req, res) => {
 
         const baseUrl = getBaseUrl(req);
 
-        // 100% FREE BYPASS
-        if (finalPrice === 0) {
-            markPaid(sessionId, { paymentId: `coupon_${couponCode}`, status: "COMPLETED" });
-            upsertTempMusicSession(sessionId, {
-                stripeCheckoutSessionId: `free_${Date.now()}`,
-                stripeCheckoutStatus: "complete",
-                stripePaymentStatus: "paid",
-            });
-            // Correctly save order report using the session data
-            const freeSession = getTempMusicSession(sessionId) || getPaidMusicSession(sessionId);
-            if (freeSession) upsertOrderReportFromSession(freeSession);
-            return res.json({ checkout_url: `${baseUrl}/my-songs?session_id=${encodeURIComponent(sessionId)}&stripe_session_id=free&payment=stripe_success` });
-        }
-
-        // Ensure price doesn't go below £0.30 (minimum for Stripe in GBP)
+        // Ensure price never drops below £0.30 (no £0 free bypass without verified payment)
         if (finalPrice < 0.30) finalPrice = 0.30;
 
         const stripe = getStripeClient();
