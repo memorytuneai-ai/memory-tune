@@ -3011,15 +3011,14 @@ app.get("/api/music/download", async (req, res) => {
     const { url, filename } = req.query;
     if (!url) return res.status(400).json({ error: "url is required" });
     
-    // Only allow trusted domains
-    const allowed = ["tempfile.aiquickdraw.com", "musicfile.kie.ai", "cdn1.suno.ai", "cdn2.suno.ai", "cdn.suno.ai"];
+    // Only allow trusted domains (shared with /api/download)
     let hostname;
     try {
         hostname = new URL(url).hostname;
     } catch {
         return res.status(400).json({ error: "Invalid URL" });
     }
-    if (!allowed.some(d => hostname === d || hostname.endsWith("." + d))) {
+    if (!DOWNLOAD_PROXY_ALLOWED_DOMAINS.some(d => hostname === d || hostname.endsWith("." + d))) {
         return res.status(403).json({ error: "Domain not allowed for download proxy." });
     }
     
