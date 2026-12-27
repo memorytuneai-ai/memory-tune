@@ -790,7 +790,7 @@ function renderLibraryItem(item) {
     const previewUrl2 = item.preview_url_2 || item.download_url_2 || "";
     const paymentButton = item.paid
         ? ""
-        : `${stripeCheckoutEnabled ? `<button type="button" class="btn btn-primary" data-action="primary">Complete payment</button>` : ""}`;
+        : `${stripeCheckoutEnabled ? `<button type="button" class="btn btn-primary" data-action="primary">Complete payment (£2.99 &bull; One-off)</button>` : ""}`;
     const getVideoButton = (version, videoUrl, videoTaskId) => {
         if (videoUrl) {
             return `<button type="button" class="btn btn-outline btn-video is-ready" data-action="download-video-${version}" data-url="${videoUrl}">Download Video ${version}</button>`;
@@ -868,7 +868,7 @@ function renderLibraryItem(item) {
     const unpaidPreviewBanner = item.paid
         ? ""
         : `<div style="margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; background: rgba(196, 124, 62, 0.12); border: 1px solid rgba(212, 175, 55, 0.32); color: #f5ead1; font-size: 0.84rem; line-height: 1.45;">
-                🎧 <strong>1-minute preview:</strong> complete your <strong>£2.99</strong> order below to unlock both full ~3-minute songs &amp; download them in HD.
+                🎧 <strong>1-minute preview:</strong> unlock both full ~3-minute HD songs below for a <strong>single one-off payment of £2.99</strong> (no subscription or recurring charges).
            </div>`;
     const previewEndedHtml = item.paid
         ? ""

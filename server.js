@@ -2039,7 +2039,7 @@ function buildPendingReminderEmailHtml(session) {
         <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
         <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your personalised songs are ready</h1>
         <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#3d3530;">We finished composing two unique versions of your story at Memory Tune, and both previews are saved in your personal library waiting for you.</p>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">Whenever you would like to listen, you can open your library below to play your samples and unlock both full-length tracks in high quality (£2.99) to keep forever:</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">Whenever you would like to listen, you can open your library below to play your samples and unlock both full-length tracks in high quality for a <strong>single one-off payment of £2.99</strong> (no subscription or hidden fees):</p>
         <p style="margin:0 0 20px;">
             <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Listen to my songs</a>
         </p>
@@ -2054,7 +2054,7 @@ function buildLastDayReminderEmailHtml(session) {
         <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
         <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your saved songs expire tomorrow</h1>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3d3530;">Just a gentle note that your two personalised Memory Tune songs will be removed from temporary storage in <strong>24 hours</strong>.</p>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">If you would still like to keep them, you can listen again and unlock both full-length tracks (£2.99) in your personal library today:</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">If you would still like to keep them, you can listen again and unlock both full-length tracks for a <strong>single one-off payment of £2.99</strong> (no subscription or recurring charges) in your personal library today:</p>
         <p style="margin:0 0 20px;">
             <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Open My Songs</a>
         </p>
@@ -3834,7 +3834,7 @@ app.post("/api/payment/stripe/create", async (req, res) => {
                         unit_amount: Math.round(finalPrice * 100),
                         product_data: {
                             name: CHECKOUT_TITLE,
-                            description: "Personalised Memory Tune song checkout",
+                            description: "Single one-off payment — no subscription or recurring charges. Instant unlock of both full-length HD songs & Lyrics PDF.",
                         },
                     },
                 },
