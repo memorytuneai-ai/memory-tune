@@ -2149,6 +2149,158 @@ async function sendLastDayReminders() {
 setTimeout(() => sendLastDayReminders().catch((err) => console.error("[last-day-reminder]", err)), 2 * 60 * 1000).unref();
 setInterval(() => sendLastDayReminders().catch((err) => console.error("[last-day-reminder]", err)), 60 * 60 * 1000).unref();
 
+async function tryRecoverSunoTracksForSession(session) {
+    if (!session || (session.downloadUrl1 && session.downloadUrl2)) return session;
+    if (!KIE_SUNO_API_KEY || session.kieAutoRecovered) return session;
+
+    const rawTaskId = session.sunoTaskId || (session.conversionId1 ? parseSunoVariantId(session.conversionId1).taskId : "");
+    if (!rawTaskId) return session;
+
+    try {
+        const resp = await fetch("https://api.kie.ai/api/v1/jobs/recordInfo?taskId=" + encodeURIComponent(rawTaskId), {
+            headers: { Authorization: "Bearer " + KIE_SUNO_API_KEY },
+        });
+        const data = await resp.json().catch(() => ({}));
+        const taskPayload = data?.data || data;
+        const c1 = session.conversionId1 || buildSunoVariantId(rawTaskId, 0);
+        const c2 = session.conversionId2 || buildSunoVariantId(rawTaskId, 1);
+        const u1 = resolveSunoAudioUrl(taskPayload, c1) || "";
+        const u2 = resolveSunoAudioUrl(taskPayload, c2) || "";
+
+        if (u1 && u2) {
+            return upsertTempMusicSession(session.sessionId, {
+                downloadUrl1: u1,
+                downloadUrl2: u2,
+                conversionId1: c1,
+                conversionId2: c2,
+                kieAutoRecovered: true,
+            });
+        }
+        upsertTempMusicSession(session.sessionId, { kieAutoRecovered: true });
+    } catch (err) {
+        console.warn(`[quick-reminder] Kie recovery error for ${session.sessionId}:`, err.message);
+    }
+    return tempMusicSessions.get(session.sessionId) || session;
+}
+
+function hasCustomerPaidRecently(emailNorm, nowMs) {
+    const WINDOW_MS = 48 * 60 * 60 * 1000;
+    for (const ps of paidMusicSessions.values()) {
+        if (!ps?.paid) continue;
+        if (normalizeEmailAddress(ps.customerEmail || "") !== emailNorm) continue;
+        const t = new Date(ps.paidAt || ps.updatedAt || ps.createdAt || 0).getTime();
+        if (!t || nowMs - t <= WINDOW_MS) return true;
+    }
+    for (const rep of orderReports.values()) {
+        if (!rep?.paid && rep?.orderStatus !== "pago") continue;
+        if (normalizeEmailAddress(rep.customerEmail || "") !== emailNorm) continue;
+        const t = new Date(rep.paidAt || rep.updatedAt || rep.createdAt || 0).getTime();
+        if (!t || nowMs - t <= WINDOW_MS) return true;
+    }
+    return false;
+}
+
+function hasCustomerReceivedRecentReminder(emailNorm, excludeSessionId, nowMs) {
+    const COOLDOWN_MS = 12 * 60 * 60 * 1000;
+    for (const ts of tempMusicSessions.values()) {
+        if (!ts || ts.sessionId === excludeSessionId) continue;
+        if (normalizeEmailAddress(ts.customerEmail || "") !== emailNorm) continue;
+        const stamp = ts.quickReminderSentAt || ts.adminEmailSentAt || "";
+        if (!stamp || String(stamp).startsWith("skipped_")) continue;
+        const t = new Date(stamp).getTime();
+        if (t && !Number.isNaN(t) && nowMs - t <= COOLDOWN_MS) return true;
+    }
+    return false;
+}
+
+async function sendQuickPendingReminders() {
+    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) return;
+    const now = Date.now();
+    const MIN_AGE_MS = 20 * 60 * 1000;       // 20 minutes after starting song generation
+    const MAX_AGE_MS = 6 * 60 * 60 * 1000;   // Only fresh sessions (up to 6 hours old)
+    let sent = 0;
+
+    for (let s of Array.from(tempMusicSessions.values())) {
+        if (!s || !s.sessionId) continue;
+        if (s.paid || paidSessions.get(s.sessionId)?.paid || getPaidMusicSession(s.sessionId)?.paid) continue;
+        if (s.quickReminderSentAt || s.adminEmailSentAt || s.lastDayReminderSentAt) continue;
+
+        const createdMs = s.createdAt ? new Date(s.createdAt).getTime() : 0;
+        if (!createdMs || Number.isNaN(createdMs)) continue;
+        const ageMs = now - createdMs;
+        if (ageMs < MIN_AGE_MS || ageMs > MAX_AGE_MS) continue;
+
+        const email = normalizeEmailAddress(s.customerEmail || "");
+        if (!isValidEmailAddress(email)) continue;
+
+        if (hasCustomerPaidRecently(email, now)) {
+            upsertTempMusicSession(s.sessionId, { quickReminderSentAt: "skipped_already_paid" });
+            continue;
+        }
+        if (hasCustomerReceivedRecentReminder(email, s.sessionId, now)) {
+            upsertTempMusicSession(s.sessionId, { quickReminderSentAt: "skipped_duplicate_email" });
+            continue;
+        }
+
+        if (!s.downloadUrl1 || !s.downloadUrl2) {
+            s = await tryRecoverSunoTracksForSession(s);
+        }
+        if (!s?.downloadUrl1 || !s?.downloadUrl2) continue;
+
+        try {
+            const html = buildPendingReminderEmailHtml(s);
+            const payload = {
+                from: RESEND_FROM_EMAIL,
+                to: [email],
+                reply_to: getAlignedReplyTo(),
+                subject: "Your personalised Memory Tune songs are ready",
+                html,
+                text: htmlToPlainText(html),
+                headers: { "X-Entity-Ref-ID": `quick-${s.sessionId}` },
+            };
+
+            const resp = await fetch("https://api.resend.com/emails", {
+                method: "POST",
+                headers: {
+                    Authorization: `Bearer ${RESEND_API_KEY}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (resp.ok) {
+                const resendResult = await resp.json().catch(() => ({}));
+                const nowIso = new Date().toISOString();
+                const mark = {
+                    quickReminderSentAt: nowIso,
+                    adminEmailSentAt: nowIso,
+                    adminEmailKind: "reminder",
+                    adminEmailResendId: resendResult?.id || null,
+                };
+                upsertTempMusicSession(s.sessionId, mark);
+                const rep = orderReports.get(s.sessionId);
+                if (rep) {
+                    orderReports.set(s.sessionId, { ...rep, ...mark });
+                    persistOrderReports(s.sessionId);
+                }
+                sent++;
+            } else {
+                const errText = await resp.text().catch(() => "");
+                console.warn(`[quick-reminder] failed for ${s.sessionId}: ${resp.status} ${errText}`);
+            }
+        } catch (err) {
+            console.warn(`[quick-reminder] error for ${s.sessionId}:`, err.message);
+        }
+    }
+
+    if (sent > 0) {
+        console.log(`[quick-reminder] sent ${sent} automatic 20-minute reminder email(s).`);
+    }
+}
+
+setTimeout(() => sendQuickPendingReminders().catch((err) => console.error("[quick-reminder]", err)), 90 * 1000).unref();
+setInterval(() => sendQuickPendingReminders().catch((err) => console.error("[quick-reminder]", err)), 5 * 60 * 1000).unref();
+
 function buildGiftEmailHtml(gift, session) {
     const recipient = escapeHtml(gift.recipientName || "there");
     const sender = escapeHtml(gift.senderName || session.clientName || "Someone special");
@@ -2556,6 +2708,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
 
         const {
             session_id: sessionId,
+            client_name: clientName,
             lyrics,
             music_style: musicStyle,
             output_length: outputLength,
@@ -2666,6 +2819,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
 
         if (sessionId) {
             upsertTempMusicSession(sessionId, {
+                clientName: String(clientName || "").trim().slice(0, 80),
                 customerPhone: normalizedPhone,
                 customerEmail: normalizedEmail,
                 occasion,
@@ -2702,10 +2856,21 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
             return res.status(502).json({ error: "Kie AI did not return a valid taskId." });
         }
 
+        const conversionId1 = buildSunoVariantId(taskId, 0);
+        const conversionId2 = buildSunoVariantId(taskId, 1);
+
+        if (sessionId) {
+            upsertTempMusicSession(sessionId, {
+                sunoTaskId: taskId,
+                conversionId1,
+                conversionId2,
+            });
+        }
+
         return res.json({
             task_id: taskId,
-            conversion_id_1: buildSunoVariantId(taskId, 0),
-            conversion_id_2: buildSunoVariantId(taskId, 1),
+            conversion_id_1: conversionId1,
+            conversion_id_2: conversionId2,
             eta: data?.data?.estimatedTime || data?.estimatedTime || 180,
             credits_remaining: testMode || whitelisted || hasPaidGeneration ? null : getPreviewCreditWallet(normalizedPhone).credits,
             preview_access: previewAccess || hasPaidGeneration || testMode || whitelisted,
@@ -2862,6 +3027,35 @@ app.get("/api/music/proxy-preview", async (req, res) => {
 });
 
 app.post("/api/kie/suno/callback", (req, res) => {
+    try {
+        const body = req.body || {};
+        const dataObj = body.data || body;
+        const incomingTaskId = String(dataObj.task_id || dataObj.taskId || body.taskId || "").trim();
+        const tracks = extractSunoTracks(dataObj);
+        if (incomingTaskId && tracks.length >= 2) {
+            const u1 = tracks[0]?.audio_url || tracks[0]?.stream_audio_url || "";
+            const u2 = tracks[1]?.audio_url || tracks[1]?.stream_audio_url || "";
+            if (u1 && u2) {
+                for (const s of tempMusicSessions.values()) {
+                    if (s?.sunoTaskId === incomingTaskId && (!s.downloadUrl1 || !s.downloadUrl2)) {
+                        const patch = {
+                            downloadUrl1: u1,
+                            downloadUrl2: u2,
+                            conversionId1: s.conversionId1 || buildSunoVariantId(incomingTaskId, 0),
+                            conversionId2: s.conversionId2 || buildSunoVariantId(incomingTaskId, 1),
+                        };
+                        upsertTempMusicSession(s.sessionId, patch);
+                        if (getPaidMusicSession(s.sessionId)?.paid) {
+                            upsertPaidMusicSession(s.sessionId, patch);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    } catch (err) {
+        console.warn("[suno-callback] error:", err.message);
+    }
     return res.status(200).json({ ok: true });
 });
 

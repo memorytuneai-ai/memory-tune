@@ -203,7 +203,7 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261223-v2"></script>
+    <script src="funnel-state.js?v=20261227-ga"></script>
     <script>
         window.renderFunnelStepper(4);
         const state = window.loadFunnelState();
@@ -344,6 +344,7 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         session_id: state.sessionId,
+                        client_name: state.fields?.clientName || "",
                         lyrics: buildFullLyrics(),
                         music_style: state.style,
                         voice_gender: state.voiceGender,
@@ -363,6 +364,12 @@
                 window.saveFunnelState(state);
                 localStorage.setItem("ss_current_music_session", state.sessionId);
                 localStorage.setItem("ss_customer_email", state.customerEmail);
+
+                window.trackGa("generate_music", {
+                    occasion: state.occasion,
+                    style: state.style,
+                    voice_gender: state.voiceGender
+                });
 
                 window.location.href = "/producao";
             } catch (err) {

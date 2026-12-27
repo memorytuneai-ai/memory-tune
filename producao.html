@@ -259,7 +259,7 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261223-v2"></script>
+    <script src="funnel-state.js?v=20261227-ga"></script>
     <script>
         window.renderFunnelStepper(5);
         const state = window.loadFunnelState();
@@ -419,6 +419,10 @@
                         productionStatusText.textContent = "Both versions are ready! Listen to your 1-minute previews.";
                         studioMeterFill.style.width = "100%";
                         window.trackPixel("MusicGenerated");
+                        window.trackGa("music_preview_ready", {
+                            occasion: state.occasion,
+                            style: state.style
+                        });
                     }
                 } catch (e) {}
             }, 4500);
