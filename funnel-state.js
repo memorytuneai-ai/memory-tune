@@ -21,6 +21,7 @@ window.MT_GENRES = [
     { id: "80s Synth-Pop", name: "80s Synth-Pop", icon: "fa-bolt-lightning", desc: "Classic 80s British synths", sample: "love-story.mp3" },
     { id: "Dark Synth-Pop / Modern R&B", name: "Dark Synth-Pop / Modern R&B", icon: "fa-moon", desc: "Moody 80s synths & nocturnal R&B groove", sample: "love-story.mp3" },
     { id: "Country", name: "Country", icon: "fa-hat-cowboy", desc: "Warm acoustic storytelling", sample: "mothers-day.mp3" },
+    { id: "Country Soul / Southern Blues", name: "Country Soul / Southern Blues", icon: "fa-guitar", desc: "Soulful vocals, blues guitar & Hammond organ", sample: "marriage-proposal.mp3" },
     { id: "Electronic Dance", name: "Electronic / Dance", icon: "fa-sliders", desc: "Uplifting UK dance-pop", sample: "love-story.mp3" },
     { id: "Smooth Jazz", name: "Jazz", icon: "fa-martini-glass", desc: "Classic romantic jazz club", sample: "baby-arrival.mp3" },
     { id: "Soulful Blues", name: "Blues", icon: "fa-guitar", desc: "Soulful guitar & Hammond organ", sample: "marriage-proposal.mp3" },
