@@ -370,6 +370,23 @@
         }
         .status-paid { background: rgba(74, 222, 128, 0.14); color: var(--green); }
         .status-pending { background: rgba(251, 191, 36, 0.14); color: var(--amber); }
+        .status-disputed { background: rgba(248, 113, 113, 0.18); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.45); }
+        .status-refunded { background: rgba(192, 132, 252, 0.16); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.4); }
+        .disputes-alert-banner {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            padding: 13px 16px;
+            margin-bottom: 18px;
+            border-radius: 12px;
+            background: rgba(248, 113, 113, 0.1);
+            border: 1px solid rgba(248, 113, 113, 0.38);
+            color: #fecaca;
+            font-size: 0.85rem;
+        }
+        .disputes-alert-banner[hidden] { display: none !important; }
         .customer-sub { font-size: 0.76rem; color: var(--muted); display: block; }
         .empty-state { text-align: center; padding: 48px 20px; color: var(--muted); }
 
@@ -472,6 +489,14 @@
             </div>
         </div>
 
+        <!-- Disputes / Refunds Alert Banner -->
+        <div id="disputesAlertBanner" class="disputes-alert-banner" hidden>
+            <div id="disputesAlertText"></div>
+            <button type="button" class="btn" id="btnViewIssues" style="border-color: rgba(248,113,113,0.5); color: #fecaca;">
+                <i class="fa-solid fa-triangle-exclamation"></i> View disputes &amp; refunds
+            </button>
+        </div>
+
         <!-- KPIs -->
         <div class="kpi-grid">
             <div class="kpi-card is-revenue">
@@ -503,6 +528,9 @@
                 <option value="all">All Statuses</option>
                 <option value="paid">Paid only</option>
                 <option value="pending">Pending only</option>
+                <option value="disputed">Disputed / Chargeback</option>
+                <option value="refunded">Refunded</option>
+                <option value="issues">All Disputes &amp; Refunds</option>
             </select>
             <select id="filterOccasion" class="filter-select">
                 <option value="all">All Occasions</option>
@@ -578,8 +606,9 @@
                 .replace(/"/g, "&quot;");
         }
 
-        async function fetchOrders(token) {
-            const res = await fetch("/api/admin/orders-report", {
+        async function fetchOrders(token, forceSync = false) {
+            const url = forceSync ? "/api/admin/orders-report?sync=1" : "/api/admin/orders-report";
+            const res = await fetch(url, {
                 headers: { "Authorization": `Bearer ${token}` }
             });
             if (res.status === 401 || res.status === 403) {
@@ -590,13 +619,13 @@
             return data.items || [];
         }
 
-        async function initDashboard(token) {
+        async function initDashboard(token, forceSync = false) {
             if (!token) {
                 window.location.href = "/admin-login";
                 return;
             }
             try {
-                allOrders = await fetchOrders(token);
+                allOrders = await fetchOrders(token, forceSync);
                 headerActions.hidden = false;
                 populateDynamicFilters();
                 renderDashboard();
@@ -612,7 +641,15 @@
         });
 
         document.getElementById("btnRefresh").addEventListener("click", () => {
-            initDashboard(getToken());
+            initDashboard(getToken(), true);
+        });
+
+        document.getElementById("btnViewIssues").addEventListener("click", () => {
+            activePeriod = "all";
+            document.querySelectorAll(".period-pill").forEach(p => p.classList.toggle("is-active", p.dataset.period === "all"));
+            document.getElementById("customDatesBox").hidden = true;
+            document.getElementById("filterStatus").value = "issues";
+            renderDashboard();
         });
 
         document.getElementById("btnExportCsv").addEventListener("click", () => {
@@ -684,6 +721,33 @@
             }
         };
 
+        window.sendSupportCareEmail = async function (sessionId, btn) {
+            if (!confirm("Send a polite Customer Care check-in email (with song links if available) to this customer?")) return;
+            const original = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending...';
+            try {
+                const res = await fetch("/api/admin/orders/send-email", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${getToken()}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({ session_id: sessionId, kind: "dispute_support" })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "Could not send support email.");
+                btn.style.borderColor = "rgba(74,222,128,0.45)";
+                btn.style.color = "var(--green)";
+                btn.innerHTML = '<i class="fa-solid fa-check"></i> Care email sent';
+                btn.disabled = false;
+                const order = allOrders.find(x => x.session_id === sessionId);
+                if (order) order.support_email_sent_at = new Date().toISOString();
+                alert(`Customer Care email sent to ${data.to}${data.resend_id ? " (Resend ID: " + data.resend_id + ")" : ""}`);
+            } catch (err) {
+                alert(err.message);
+                btn.innerHTML = original;
+                btn.disabled = false;
+            }
+        };
+
         function getOrderDate(o) {
             return new Date(o.paid_at || o.updated_at || o.created_at || 0);
         }
@@ -723,17 +787,35 @@
 
             const periodOrders = allOrders.filter(o => isInPeriod(getOrderDate(o)));
 
+            // Global Disputes & Refunds banner (across all time so nothing is missed)
+            const totalDisputedAll = allOrders.filter(o => o.is_disputed).length;
+            const totalRefundedAll = allOrders.filter(o => !o.is_disputed && o.is_refunded).length;
+            const alertBanner = document.getElementById("disputesAlertBanner");
+            const alertText = document.getElementById("disputesAlertText");
+            if (alertBanner && alertText) {
+                if (totalDisputedAll > 0 || totalRefundedAll > 0) {
+                    const parts = [];
+                    if (totalDisputedAll > 0) parts.push(`<strong>${totalDisputedAll} disputed (chargeback)</strong>`);
+                    if (totalRefundedAll > 0) parts.push(`<strong>${totalRefundedAll} refunded</strong>`);
+                    alertText.innerHTML = `<i class="fa-solid fa-circle-exclamation" style="color:#f87171;margin-right:6px;"></i> Stripe alert: ${parts.join(" and ")} order(s) found across your account.`;
+                    alertBanner.hidden = false;
+                } else {
+                    alertBanner.hidden = true;
+                }
+            }
+
             // KPIs based on period
-            const isOrderPaid = (o) => Boolean(o.paid || o.status === "pago");
+            const isOrderPaid = (o) => Boolean(o.paid || o.status === "pago" || o.is_disputed || o.is_refunded);
+            const netPaidInPeriod = periodOrders.filter(o => isOrderPaid(o) && !o.is_refunded && !o.is_disputed);
             const paidInPeriod = periodOrders.filter(isOrderPaid);
             const pendingInPeriod = periodOrders.filter(o => !isOrderPaid(o));
-            const revenue = paidInPeriod.reduce((sum, o) => sum + (Number(o.valor_numero || o.amount_gbp || o.amount || 2.99)), 0);
+            const revenue = netPaidInPeriod.reduce((sum, o) => sum + (Number(o.valor_numero || o.amount_gbp || o.amount || 2.99)), 0);
             const conv = periodOrders.length ? ((paidInPeriod.length / periodOrders.length) * 100).toFixed(1) : "0.0";
-            const avg = paidInPeriod.length ? (revenue / paidInPeriod.length).toFixed(2) : "0.00";
+            const avg = netPaidInPeriod.length ? (revenue / netPaidInPeriod.length).toFixed(2) : "0.00";
 
             document.getElementById("kpiRevenue").textContent = `£${revenue.toFixed(2)}`;
             document.getElementById("kpiAvgTicket").textContent = `Avg ticket: £${avg}`;
-            document.getElementById("kpiPaid").textContent = paidInPeriod.length;
+            document.getElementById("kpiPaid").textContent = netPaidInPeriod.length;
             document.getElementById("kpiConversion").textContent = `Conversion: ${conv}%`;
             document.getElementById("kpiPending").textContent = pendingInPeriod.length;
             document.getElementById("kpiTotal").textContent = periodOrders.length;
@@ -741,12 +823,15 @@
             // Table filters
             const filtered = periodOrders.filter((o) => {
                 const paidFlag = isOrderPaid(o);
-                if (status === "paid" && !paidFlag) return false;
+                if (status === "paid" && (!paidFlag || o.is_disputed || o.is_refunded)) return false;
                 if (status === "pending" && paidFlag) return false;
+                if (status === "disputed" && !o.is_disputed) return false;
+                if (status === "refunded" && !o.is_refunded) return false;
+                if (status === "issues" && !o.is_disputed && !o.is_refunded) return false;
                 if (occasion !== "all" && o.occasion !== occasion) return false;
                 if (style !== "all" && o.style !== style) return false;
                 if (search) {
-                    const hay = [o.client_name, o.customer_email, o.customer_phone, o.session_id, o.occasion, o.style].join(" ").toLowerCase();
+                    const hay = [o.client_name, o.customer_email, o.customer_phone, o.session_id, o.payment_id, o.occasion, o.style].join(" ").toLowerCase();
                     if (!hay.includes(search)) return false;
                 }
                 return true;
@@ -766,9 +851,39 @@
                 const d = getOrderDate(o);
                 const dateStr = isNaN(d.getTime()) ? "—" : d.toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" });
                 const isPaid = isOrderPaid(o);
+                const isIssue = Boolean(o.is_disputed || o.is_refunded);
                 const amount = Number(o.valor_numero || o.amount_gbp || o.amount || 2.99).toFixed(2);
                 const sentAt = o.admin_email_sent_at || o.email_sent_at || "";
                 const sentLabel = sentAt ? new Date(sentAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
+                const careSentAt = o.support_email_sent_at || "";
+
+                let badgeClass = isPaid ? "status-paid" : "status-pending";
+                let badgeIcon = isPaid ? "fa-check" : "fa-clock";
+                let badgeText = isPaid ? "Paid" : "Pending";
+                let subReason = "";
+                if (o.is_disputed) {
+                    badgeClass = "status-disputed";
+                    badgeIcon = "fa-triangle-exclamation";
+                    badgeText = "Disputed";
+                    const dr = o.dispute_info?.reason ? o.dispute_info.reason.replace(/_/g, " ") : "";
+                    const ds = o.dispute_info?.status ? o.dispute_info.status.replace(/_/g, " ") : "";
+                    subReason = `<span class="customer-sub" style="color:#fca5a5;margin-top:3px;">${escapeHtml([dr, ds].filter(Boolean).join(" • "))}</span>`;
+                } else if (o.is_refunded) {
+                    badgeClass = "status-refunded";
+                    badgeIcon = "fa-rotate-left";
+                    badgeText = "Refunded";
+                    const rr = o.refund_info?.reason ? o.refund_info.reason.replace(/_/g, " ") : "";
+                    if (rr) subReason = `<span class="customer-sub" style="color:#d8b4fe;margin-top:3px;">${escapeHtml(rr)}</span>`;
+                }
+
+                const actionEmailBtn = isIssue
+                    ? (o.customer_email
+                        ? `<button type="button" class="btn" style="${careSentAt ? "border-color:rgba(74,222,128,0.45);color:var(--green);" : "border-color:rgba(248,113,113,0.45);color:#fecaca;"}" onclick='sendSupportCareEmail(${JSON.stringify(o.session_id)}, this)'><i class="fa-solid ${careSentAt ? "fa-check" : "fa-heart-handshake"}"></i> ${careSentAt ? "Care email sent" : "Contact customer"}</button>`
+                        : "")
+                    : (o.customer_email
+                        ? `<button type="button" class="btn ${sentAt ? "" : (isPaid ? "btn-primary" : "")}" style="${sentAt ? "border-color:rgba(74,222,128,0.45);color:var(--green);" : ""}" title="${sentAt ? "E-mail sent on " + sentLabel + " — click to resend" : (isPaid ? "Send thank-you e-mail with download links" : "Send reminder e-mail to complete the order (£2.99)")}" onclick='sendOrderEmail(${JSON.stringify(o.session_id)}, ${isPaid}, this)'><i class="fa-solid ${sentAt ? "fa-check" : "fa-envelope"}"></i> ${sentAt ? (isPaid ? "Thank-you sent" : "Reminder sent") : (isPaid ? "Thank-you" : "Reminder")}</button>`
+                        : "");
+
                 return `
                     <tr onclick="if (!event.target.closest('button, a')) this.classList.toggle('is-open')">
                         <td>${dateStr}</td>
@@ -781,10 +896,11 @@
                             <span class="customer-sub">${escapeHtml(shortStyle(o.style))}</span>
                         </td>
                         <td>
-                            <span class="status-badge ${isPaid ? "status-paid" : "status-pending"}">
-                                <i class="fa-solid ${isPaid ? "fa-check" : "fa-clock"}"></i>
-                                ${isPaid ? "Paid" : "Pending"}
+                            <span class="status-badge ${badgeClass}">
+                                <i class="fa-solid ${badgeIcon}"></i>
+                                ${badgeText}
                             </span>
+                            ${subReason}
                         </td>
                         <td><strong>£${amount}</strong></td>
                         <td>
@@ -793,7 +909,7 @@
                             </button>
                             ${o.download_url_1 ? `<a href="${escapeHtml(o.download_url_1)}" target="_blank" download class="btn" title="Download Version 1"><i class="fa-solid fa-download"></i> V1</a>` : ""}
                             ${o.download_url_2 ? `<a href="${escapeHtml(o.download_url_2)}" target="_blank" download class="btn" title="Download Version 2"><i class="fa-solid fa-download"></i> V2</a>` : ""}
-                            ${o.customer_email ? `<button type="button" class="btn ${sentAt ? "" : (isPaid ? "btn-primary" : "")}" style="${sentAt ? "border-color:rgba(74,222,128,0.45);color:var(--green);" : ""}" title="${sentAt ? "E-mail sent on " + sentLabel + " — click to resend" : (isPaid ? "Send thank-you e-mail with download links" : "Send reminder e-mail to complete the order (£2.99)")}" onclick='sendOrderEmail(${JSON.stringify(o.session_id)}, ${isPaid}, this)'><i class="fa-solid ${sentAt ? "fa-check" : "fa-envelope"}"></i> ${sentAt ? (isPaid ? "Thank-you sent" : "Reminder sent") : (isPaid ? "Thank-you" : "Reminder")}</button>` : ""}
+                            ${actionEmailBtn}
                         </td>
                     </tr>
                 `;
@@ -832,9 +948,39 @@
             const o = allOrders.find(x => x.session_id === sessionId);
             if (!o) return;
             document.getElementById("modalTitle").textContent = o.client_name ? `Order — ${o.client_name}` : "Order Details";
+            const issueMetaParts = [];
+            if (o.dispute_info) {
+                const di = o.dispute_info;
+                const dueStr = di.due_by ? new Date(di.due_by).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—";
+                const createdStr = di.created_at ? new Date(di.created_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—";
+                issueMetaParts.push(`
+                    <div class="detail-item" style="grid-column: 1 / -1; background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.35); border-radius: 10px; padding: 12px;">
+                        <strong style="color:#fca5a5;">⚠️ Stripe Dispute (Chargeback)</strong>
+                        Reason: <strong>${escapeHtml((di.reason || "").replace(/_/g, " "))}</strong> &bull;
+                        Status: <strong>${escapeHtml((di.status || "").replace(/_/g, " "))}</strong> &bull;
+                        Amount: <strong>${escapeHtml(di.currency || "GBP")} ${Number(di.amount || 0).toFixed(2)}</strong><br>
+                        Opened: ${escapeHtml(createdStr)} &bull; Evidence due by: <strong>${escapeHtml(dueStr)}</strong> (${escapeHtml(di.id || "")})
+                    </div>
+                `);
+            }
+            if (o.refund_info) {
+                const ri = o.refund_info;
+                const createdStr = ri.created_at ? new Date(ri.created_at).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "—";
+                issueMetaParts.push(`
+                    <div class="detail-item" style="grid-column: 1 / -1; background: rgba(192,132,252,0.1); border: 1px solid rgba(192,132,252,0.35); border-radius: 10px; padding: 12px;">
+                        <strong style="color:#d8b4fe;">↩️ Stripe Refund</strong>
+                        Reason: <strong>${escapeHtml((ri.reason || "").replace(/_/g, " "))}</strong> &bull;
+                        Status: <strong>${escapeHtml(ri.status || "")}</strong> &bull;
+                        Amount: <strong>${escapeHtml(ri.currency || "GBP")} ${Number(ri.amount || 0).toFixed(2)}</strong> &bull;
+                        Date: ${escapeHtml(createdStr)} (${escapeHtml(ri.id || "")})
+                    </div>
+                `);
+            }
+
             document.getElementById("modalMeta").innerHTML = `
+                ${issueMetaParts.join("")}
                 <div class="detail-item"><strong>Session ID</strong>${escapeHtml(o.session_id)}</div>
-                <div class="detail-item"><strong>Status</strong>${o.paid ? "Paid (" + escapeHtml(o.payment_id || "Approved") + ")" : "Pending"}</div>
+                <div class="detail-item"><strong>Status</strong>${o.is_disputed ? "Disputed" : (o.is_refunded ? "Refunded" : (o.paid ? "Paid (" + escapeHtml(o.payment_id || "Approved") + ")" : "Pending"))}</div>
                 <div class="detail-item">
                     <strong>Email</strong>
                     <span id="modalEmailDisplay">${escapeHtml(o.customer_email || "—")}</span>

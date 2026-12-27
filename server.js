@@ -409,6 +409,13 @@ app.post("/api/payment/stripe/webhook", express.raw({ type: "application/json" }
             const checkoutSession = event.data.object;
             const sessionId = String(checkoutSession.metadata?.session_id || "").trim();
             await applyStripeCheckoutSuccess(sessionId, checkoutSession, req);
+        } else if (
+            event.type === "charge.refunded" ||
+            event.type === "charge.dispute.created" ||
+            event.type === "charge.dispute.updated" ||
+            event.type === "charge.dispute.closed"
+        ) {
+            syncStripeDisputesAndRefunds(true).catch((err) => console.error("[stripe-sync] webhook error:", err.message));
         }
         return res.json({ received: true });
     } catch (error) {
@@ -1186,9 +1193,23 @@ function formatOrderAmount(value) {
 
 function serializeOrderReport(order) {
     const trafficSource = normalizeTrafficSource(order.trafficSource || {});
+    const isPaid = Boolean(order.paid || order.orderStatus === "pago");
+    const disputeInfo = order.disputeInfo || getPaidMusicSession(order.sessionId)?.disputeInfo || null;
+    const refundInfo = order.refundInfo || getPaidMusicSession(order.sessionId)?.refundInfo || null;
+    const isDisputed = Boolean(disputeInfo && disputeInfo.status !== "warning_closed" && disputeInfo.status !== "won");
+    const hasAnyDispute = Boolean(disputeInfo);
+    const isRefunded = Boolean(refundInfo);
+    const resolvedStatus = hasAnyDispute ? "contestado" : (isRefunded ? "reembolsado" : (order.orderStatus || (isPaid ? "pago" : "pendente")));
     return {
         session_id: order.sessionId || "",
-        status: order.orderStatus || (order.paid ? "pago" : "pendente"),
+        paid: isPaid,
+        status: resolvedStatus,
+        is_disputed: hasAnyDispute,
+        is_active_dispute: isDisputed,
+        is_refunded: isRefunded,
+        dispute_info: disputeInfo,
+        refund_info: refundInfo,
+        support_email_sent_at: order.supportEmailSentAt || getPaidMusicSession(order.sessionId)?.supportEmailSentAt || "",
         valor: formatOrderAmount(order.amountBrl),
         valor_numero: Number(order.amountBrl || 0),
         client_name: order.clientName || "",
@@ -1734,77 +1755,87 @@ function escapeHtml(value) {
         .replace(/'/g, "&#39;");
 }
 
+function emailShell(innerHtml, pageTitle = "Memory Tune") {
+    return `<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>${escapeHtml(pageTitle)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f6f3ec;color:#1f1916;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+    <div style="background-color:#f6f3ec;padding:32px 16px;">
+        <div style="max-width:600px;margin:0 auto;background-color:#ffffff;border:1px solid #e6dccb;border-radius:18px;padding:34px 28px;">
+            <div style="margin:0 0 22px;padding-bottom:14px;border-bottom:1px solid #efe7da;font-size:13px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#9a6533;">
+                Memory Tune &bull; Personalised Songs
+            </div>
+            ${innerHtml}
+            <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#5c534d;">If you need any help at all, simply <strong>reply to this email</strong> and our team will be happy to assist you.</p>
+            <p style="margin:14px 0 0;font-size:15px;line-height:1.6;color:#1f1916;">With warm wishes,<br><strong>The Memory Tune team</strong></p>
+        </div>
+        <div style="max-width:600px;margin:14px auto 0;text-align:center;font-size:12px;line-height:1.5;color:#8a7f76;">
+            Memory Tune &bull; <a href="https://memorytune.co.uk" style="color:#8a7f76;text-decoration:underline;">memorytune.co.uk</a>
+        </div>
+    </div>
+</body>
+</html>`;
+}
+
 function buildMusicReadyEmailHtml(session, baseUrl) {
-    const clientName = escapeHtml(session.clientName || "Customer");
-    const title = escapeHtml(session.title || "Your Memory Tune song is ready");
+    const clientName = escapeHtml(session.clientName || "there");
+    const title = escapeHtml(session.title || "Your Memory Tune song");
     const downloadUrl1 = session.downloadUrl1 ? escapeHtml(`${baseUrl}/api/download?url=${encodeURIComponent(session.downloadUrl1)}`) : "";
     const downloadUrl2 = session.downloadUrl2 ? escapeHtml(`${baseUrl}/api/download?url=${encodeURIComponent(session.downloadUrl2)}`) : "";
-    const libraryUrl = `${baseUrl}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`;
-    const supportUrl = `https://wa.me/5511916609867`;
+    const libraryUrl = escapeHtml(`${baseUrl}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
 
-    return `
-        <div style="font-family:Arial,Helvetica,sans-serif;background:#0d0d0d;color:#f5ead1;padding:32px 20px;">
-            <div style="max-width:620px;margin:0 auto;background:#171717;border:1px solid #5f4a16;border-radius:20px;padding:36px 32px;">
-                <p style="margin:0 0 14px;font-size:16px;color:#f5ead1;">Hello ${clientName},</p>
-                <h1 style="margin:0 0 12px;font-size:26px;line-height:1.3;color:#fff5dc;">Your personalised song is ready! 🎶</h1>
-                <p style="margin:0 0 20px;font-size:18px;font-weight:bold;line-height:1.5;color:#ffd54d;">${title}</p>
-                <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#eadfbf;">Thank you so much for trusting Memory Tune with your story. We poured a lot of care into turning your memories into music, and we truly hope these two versions bring a smile — and maybe a happy tear — when you press play.</p>
+    return emailShell(`
+        <p style="margin:0 0 12px;font-size:16px;color:#1f1916;">Hello ${clientName},</p>
+        <h1 style="margin:0 0 10px;font-size:24px;line-height:1.3;color:#1f1916;">Your personalised song is ready</h1>
+        <p style="margin:0 0 18px;font-size:17px;font-weight:700;line-height:1.45;color:#9a6533;">${title}</p>
+        <p style="margin:0 0 22px;font-size:15px;line-height:1.65;color:#3d3530;">Thank you so much for trusting Memory Tune with your story. We poured a lot of care into turning your memories into music, and we truly hope these two versions bring a smile when you press play.</p>
 
-                <div style="background:#201c16;border:1px solid #5f4a16;padding:24px;border-radius:14px;margin:0 0 24px;text-align:center;">
-                    <h3 style="margin:0 0 18px;font-size:17px;color:#fff5dc;">Download your songs</h3>
-                    <p style="margin:0 0 12px;">
-                        <a href="${downloadUrl1}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 1</a>
-                    </p>
-                    <p style="margin:0 0 18px;">
-                        <a href="${downloadUrl2}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 2</a>
-                    </p>
-                    <p style="margin:0;font-size:13px;line-height:1.55;color:#c8c8c8;"><em>A quick tip:</em> save both tracks to your device so you can keep them forever. Your download links stay active for <strong style="color:#ffd54d;">14 days</strong>.</p>
-                </div>
-
-                <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also listen, download the lyric sheet PDF, and revisit your songs anytime in your personal library:</p>
-                <p style="margin:0 0 28px;"><a href="${escapeHtml(libraryUrl)}" style="display:inline-block;background:#2b261d;border:1px solid #d4af37;color:#ffd54d;font-weight:bold;font-size:14px;text-decoration:none;padding:11px 22px;border-radius:30px;">Open My Songs</a></p>
-
-                <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#c8c8c8;">If you loved your song, it would mean the world to hear what you think — just <strong>reply to this email</strong> anytime.</p>
-                <p style="margin:0;font-size:15px;line-height:1.6;color:#eadfbf;">With warm wishes,<br><strong>The Memory Tune team</strong> 💛</p>
-            </div>
+        <div style="background-color:#faf7f2;border:1px solid #e6dccb;padding:22px;border-radius:14px;margin:0 0 22px;text-align:center;">
+            <h3 style="margin:0 0 16px;font-size:16px;color:#1f1916;">Download your full-length songs</h3>
+            <p style="margin:0 0 12px;">
+                <a href="${downloadUrl1}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:12px 24px;border-radius:28px;">Download Version 1</a>
+            </p>
+            <p style="margin:0 0 16px;">
+                <a href="${downloadUrl2}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:12px 24px;border-radius:28px;">Download Version 2</a>
+            </p>
+            <p style="margin:0;font-size:13px;line-height:1.55;color:#5c534d;"><em>Tip:</em> save both tracks to your device so you can keep them forever. Your download links remain active for <strong>14 days</strong>.</p>
         </div>
-    `;
+
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#3d3530;">You can also listen online, download your lyric sheet PDF, or schedule a gift email anytime in your personal library:</p>
+        <p style="margin:0 0 8px;">
+            <a href="${libraryUrl}" style="display:inline-block;background-color:#ffffff;border:1px solid #c47c3e;color:#9a6533;font-weight:700;font-size:14px;text-decoration:none;padding:10px 20px;border-radius:28px;">Open My Songs</a>
+        </p>
+    `, "Your Memory Tune song is ready");
 }
 
 function buildVideoReadyEmailHtml(session, baseUrl) {
-    const clientName = escapeHtml(session.clientName || "Customer");
-    const libraryUrl = `${baseUrl}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`;  
+    const clientName = escapeHtml(session.clientName || "there");
+    const libraryUrl = escapeHtml(`${baseUrl}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
 
     const videoLinks = [];
     if (session.videoUrl1) {
         const proxyUrl = `${baseUrl}/api/music/download?url=${encodeURIComponent(session.videoUrl1)}&filename=memorytune-video-1.mp4`;
-        videoLinks.push(`🎬 <strong>Video 1:</strong> <a href="${escapeHtml(proxyUrl)}" style="color:#22c55e;font-weight:bold;text-decoration:none;">Download Video 1</a>`);
+        videoLinks.push(`<a href="${escapeHtml(proxyUrl)}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:11px 22px;border-radius:28px;">Download Video 1</a>`);
     }
     if (session.videoUrl2) {
         const proxyUrl = `${baseUrl}/api/music/download?url=${encodeURIComponent(session.videoUrl2)}&filename=memorytune-video-2.mp4`;
-        videoLinks.push(`🎬 <strong>Video 2:</strong> <a href="${escapeHtml(proxyUrl)}" style="color:#22c55e;font-weight:bold;text-decoration:none;">Download Video 2</a>`);
+        videoLinks.push(`<a href="${escapeHtml(proxyUrl)}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:11px 22px;border-radius:28px;">Download Video 2</a>`);
     }
 
-    return `
-        <div style="font-family:Arial,Helvetica,sans-serif;background:#0d0d0d;color:#f5ead1;padding:32px 20px;">
-            <div style="max-width:620px;margin:0 auto;background:#171717;border:1px solid #166534;border-radius:20px;padding:32px;">
-                <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello, ${clientName}.</p>
-                <h1 style="margin:0 0 16px;font-size:26px;line-height:1.3;color:#fff5dc;">🎬 Your Memory Tune video${videoLinks.length > 1 ? "s are" : " is"} ready!</h1>
-                <p style="margin:0 0 24px;font-size:15px;line-height:1.6;color:#eadfbf;">Your personalised music video${videoLinks.length > 1 ? "s have" : " has"} just finished generating. Download and share them with your loved ones!</p>
-
-                <div style="background:#f0fdf4;padding:24px;border-radius:12px;color:#14532d;margin:0 0 24px;">
-                    <h3 style="margin:0 0 16px;font-size:18px;color:#14532d;">Download your videos</h3>
-                    ${videoLinks.map(l => `<p style="margin:0 0 12px;font-size:15px;">${l}</p>`).join("")}
-                    <p style="margin:16px 0 0;font-size:13px;color:#166534;">⚠️ Video links are available for <strong>14 days</strong>. Download them soon!</p>
-                </div>
-
-                <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also access your full music library here:</p>
-                <p style="margin:0 0 32px;">🔗 <strong><a href="${escapeHtml(libraryUrl)}" style="color:#ffd54d;text-decoration:none;">Open My Songs</a></strong></p>
-
-                <p style="margin:0;font-size:15px;line-height:1.6;color:#eadfbf;">Thank you for choosing <strong>Memory Tune</strong>. We hope you love it! 💙</p>
-            </div>
+    return emailShell(`
+        <p style="margin:0 0 12px;font-size:16px;color:#1f1916;">Hello ${clientName},</p>
+        <h1 style="margin:0 0 14px;font-size:24px;line-height:1.3;color:#1f1916;">Your Memory Tune video${videoLinks.length > 1 ? "s are" : " is"} ready</h1>
+        <p style="margin:0 0 22px;font-size:15px;line-height:1.6;color:#3d3530;">Your personalised music video${videoLinks.length > 1 ? "s have" : " has"} finished rendering. Save them to your device below:</p>
+        <div style="background-color:#faf7f2;border:1px solid #e6dccb;padding:22px;border-radius:14px;margin:0 0 22px;text-align:center;">
+            ${videoLinks.map(l => `<p style="margin:0 0 12px;">${l}</p>`).join("")}
+            <p style="margin:8px 0 0;font-size:13px;color:#5c534d;">Video links stay active for <strong>14 days</strong>.</p>
         </div>
-    `;
+        <p style="margin:0;"><a href="${libraryUrl}" style="color:#9a6533;font-weight:700;text-decoration:underline;">Open My Songs library</a></p>
+    `, "Your Memory Tune video is ready");
 }
 
 function htmlToPlainText(html) {
@@ -1985,18 +2016,6 @@ const STYLE_DISPLAY_NAMES = {
     "Lo-fi emotional": "Chill Lo-Fi",
 };
 
-function emailShell(innerHtml) {
-    return `
-        <div style="font-family:Arial,Helvetica,sans-serif;background:#0d0d0d;color:#f5ead1;padding:32px 20px;">
-            <div style="max-width:620px;margin:0 auto;background:#171717;border:1px solid #5f4a16;border-radius:20px;padding:32px;">
-                ${innerHtml}
-                <p style="margin:24px 0 0;font-size:14px;line-height:1.6;color:#c8c8c8;">If you have any questions, simply <strong>reply to this email</strong> and our team will be happy to help.</p>
-                <p style="margin:16px 0 0;font-size:15px;line-height:1.6;color:#eadfbf;">With warm wishes,<br><strong>The Memory Tune team</strong></p>
-            </div>
-        </div>
-    `;
-}
-
 function buildPaidThankYouEmailHtml(session) {
     return buildMusicReadyEmailHtml(session, GLOBAL_BASE_URL);
 }
@@ -2005,28 +2024,56 @@ function buildPendingReminderEmailHtml(session) {
     const name = escapeHtml(session.clientName || "there");
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
     return emailShell(`
-        <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
-        <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#fff5dc;">Your personalised songs are ready</h1>
-        <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#eadfbf;">We finished composing two unique versions of your story at Memory Tune, and they are saved in your personal library waiting for you.</p>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#eadfbf;">Whenever you are ready, you can listen to your previews and unlock both full-length tracks in high quality (£2.99) to download and keep forever:</p>
-        <p style="margin:0 0 26px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Open My Songs</a></p>
-        <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#c8c8c8;">Or open this link directly in your browser:</p>
-        <p style="margin:0;font-size:13px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
-    `);
+        <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
+        <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your personalised songs are ready</h1>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#3d3530;">We finished composing two unique versions of your story at Memory Tune, and both previews are saved in your personal library waiting for you.</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">Whenever you would like to listen, you can open your library below to play your samples and unlock both full-length tracks in high quality (£2.99) to keep forever:</p>
+        <p style="margin:0 0 20px;">
+            <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Listen to my songs</a>
+        </p>
+        <p style="margin:0;font-size:13px;line-height:1.6;color:#5c534d;">You can also visit <strong>memorytune.co.uk/my-songs</strong> at any time and enter this email address to open your songs.</p>
+    `, "Your personalised Memory Tune songs are ready");
 }
 
 function buildLastDayReminderEmailHtml(session) {
     const name = escapeHtml(session.clientName || "there");
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
     return emailShell(`
-        <p style="margin:0 0 16px;font-size:16px;color:#f5ead1;">Hello ${name},</p>
-        <h1 style="margin:0 0 16px;font-size:24px;line-height:1.3;color:#fff5dc;">Your saved songs expire tomorrow</h1>
-        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#eadfbf;">Just a gentle note that your two personalised Memory Tune songs will be automatically removed from temporary storage in <strong style="color:#ffd54d;">24 hours</strong>.</p>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#eadfbf;">If you would still like to keep them, you can listen again and unlock both full-length HD tracks (£2.99) from your personal library today:</p>
-        <p style="margin:0 0 26px;"><a href="${myUrl}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Open My Songs</a></p>
-        <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#c8c8c8;">Or open this link directly in your browser:</p>
-        <p style="margin:0;font-size:13px;"><a href="${myUrl}" style="color:#ffd54d;text-decoration:none;word-break:break-all;">${myUrl}</a></p>
-    `);
+        <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
+        <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your saved songs expire tomorrow</h1>
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3d3530;">Just a gentle note that your two personalised Memory Tune songs will be removed from temporary storage in <strong>24 hours</strong>.</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">If you would still like to keep them, you can listen again and unlock both full-length tracks (£2.99) in your personal library today:</p>
+        <p style="margin:0 0 20px;">
+            <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Open My Songs</a>
+        </p>
+        <p style="margin:0;font-size:13px;line-height:1.6;color:#5c534d;">You can also visit <strong>memorytune.co.uk/my-songs</strong> and enter this email address to open your songs.</p>
+    `, "Your personalised Memory Tune songs expire tomorrow");
+}
+
+function buildDisputeSupportEmailHtml(session) {
+    const name = escapeHtml(session.clientName || "there");
+    const hasTracks = Boolean(session.downloadUrl1 && session.downloadUrl2);
+    const dl1 = hasTracks ? escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl1)}`) : "";
+    const dl2 = hasTracks ? escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl2)}`) : "";
+    const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs${session.sessionId && !String(session.sessionId).startsWith("stripe_") ? `?session_id=${encodeURIComponent(session.sessionId)}` : ""}`);
+
+    const tracksBlock = hasTracks
+        ? `<div style="background-color:#faf7f2;border:1px solid #e6dccb;padding:22px;border-radius:14px;margin:0 0 22px;text-align:center;">
+                <h3 style="margin:0 0 14px;font-size:16px;color:#1f1916;">Direct links to your songs</h3>
+                <p style="margin:0 0 10px;"><a href="${dl1}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:14px;text-decoration:none;padding:11px 22px;border-radius:28px;">Download Version 1</a></p>
+                <p style="margin:0 0 12px;"><a href="${dl2}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:14px;text-decoration:none;padding:11px 22px;border-radius:28px;">Download Version 2</a></p>
+                <p style="margin:0;font-size:13px;color:#5c534d;">Or open your library anytime: <a href="${myUrl}" style="color:#9a6533;font-weight:700;">Open My Songs</a></p>
+           </div>`
+        : `<p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#3d3530;">You can also access your songs anytime at <a href="${myUrl}" style="color:#9a6533;font-weight:700;">memorytune.co.uk/my-songs</a> using your order email address.</p>`;
+
+    return emailShell(`
+        <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
+        <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Checking in regarding your Memory Tune order</h1>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#3d3530;">We noticed a refund query or payment notification on your recent Memory Tune order and wanted to reach out personally to make sure everything is alright.</p>
+        <p style="margin:0 0 20px;font-size:15px;line-height:1.65;color:#3d3530;">If you had any trouble finding or downloading your personalised songs — or if anything wasn't quite as you hoped — please let us know so we can put it right for you straight away.</p>
+        ${tracksBlock}
+        <p style="margin:0;font-size:15px;line-height:1.65;color:#3d3530;">Simply reply directly to this email and I will personally take care of it for you.</p>
+    `, "Checking in regarding your Memory Tune order");
 }
 
 async function sendLastDayReminders() {
@@ -2095,31 +2142,31 @@ function buildGiftEmailHtml(gift, session) {
     const sender = escapeHtml(gift.senderName || session.clientName || "Someone special");
     const title = escapeHtml(session.title || "A personalised song just for you");
     const messageHtml = gift.message
-        ? `<div style="background:#201c16;border-left:3px solid #d4af37;padding:16px 20px;border-radius:10px;margin:0 0 24px;color:#f5ead1;font-size:15px;line-height:1.65;font-style:italic;">"${escapeHtml(gift.message).replace(/\n/g, "<br>")}"<br><span style="display:inline-block;margin-top:8px;font-style:normal;color:#ffd54d;font-weight:bold;">— ${sender}</span></div>`
+        ? `<div style="background-color:#faf7f2;border-left:3px solid #c47c3e;padding:16px 20px;border-radius:10px;margin:0 0 22px;color:#1f1916;font-size:15px;line-height:1.65;font-style:italic;">&ldquo;${escapeHtml(gift.message).replace(/\n/g, "<br>")}&rdquo;<br><span style="display:inline-block;margin-top:8px;font-style:normal;color:#9a6533;font-weight:700;">&mdash; ${sender}</span></div>`
         : "";
     const dl1 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl1)}`);
     const dl2 = escapeHtml(`${GLOBAL_BASE_URL}/api/download?url=${encodeURIComponent(session.downloadUrl2)}`);
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
 
     return emailShell(`
-        <p style="margin:0 0 14px;font-size:16px;color:#f5ead1;">Hello ${recipient},</p>
-        <h1 style="margin:0 0 12px;font-size:26px;line-height:1.3;color:#fff5dc;">A special musical gift for you 🎁</h1>
-        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#eadfbf;"><strong>${sender}</strong> had a personalised song created especially for you on Memory Tune:</p>
-        <p style="margin:0 0 20px;font-size:19px;font-weight:bold;color:#ffd54d;">${title}</p>
+        <p style="margin:0 0 12px;font-size:16px;color:#1f1916;">Hello ${recipient},</p>
+        <h1 style="margin:0 0 12px;font-size:24px;line-height:1.3;color:#1f1916;">A special musical gift for you</h1>
+        <p style="margin:0 0 14px;font-size:15px;line-height:1.65;color:#3d3530;"><strong>${sender}</strong> had a personalised song created especially for you on Memory Tune:</p>
+        <p style="margin:0 0 20px;font-size:18px;font-weight:700;color:#9a6533;">${title}</p>
         ${messageHtml}
-        <div style="background:#201c16;border:1px solid #5f4a16;padding:24px;border-radius:14px;margin:0 0 24px;text-align:center;">
-            <h3 style="margin:0 0 18px;font-size:17px;color:#fff5dc;">Listen &amp; download your two versions</h3>
+        <div style="background-color:#faf7f2;border:1px solid #e6dccb;padding:22px;border-radius:14px;margin:0 0 22px;text-align:center;">
+            <h3 style="margin:0 0 16px;font-size:16px;color:#1f1916;">Listen &amp; download your two versions</h3>
             <p style="margin:0 0 12px;">
-                <a href="${dl1}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 1</a>
+                <a href="${dl1}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:12px 24px;border-radius:28px;">Download Version 1</a>
             </p>
-            <p style="margin:0 0 18px;">
-                <a href="${dl2}" style="display:inline-block;background:#c47c3e;color:#ffffff;font-weight:bold;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:30px;">Download Version 2</a>
+            <p style="margin:0 0 16px;">
+                <a href="${dl2}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:12px 24px;border-radius:28px;">Download Version 2</a>
             </p>
-            <p style="margin:0;font-size:13px;line-height:1.55;color:#c8c8c8;">Please save both tracks to your device so you can keep them forever. Download links stay available for up to <strong style="color:#ffd54d;">14 days</strong> from when the song was created.</p>
+            <p style="margin:0;font-size:13px;line-height:1.55;color:#5c534d;">Please save both tracks to your device so you can keep them forever. Download links stay available for up to <strong>14 days</strong> from when the song was created.</p>
         </div>
-        <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#eadfbf;">You can also listen online and view the lyrics here:</p>
-        <p style="margin:0;"><a href="${myUrl}" style="display:inline-block;background:#2b261d;border:1px solid #d4af37;color:#ffd54d;font-weight:bold;font-size:14px;text-decoration:none;padding:11px 22px;border-radius:30px;">Open My Songs</a></p>
-    `);
+        <p style="margin:0 0 12px;font-size:15px;line-height:1.6;color:#3d3530;">You can also listen online and view the lyrics here:</p>
+        <p style="margin:0;"><a href="${myUrl}" style="display:inline-block;background-color:#ffffff;border:1px solid #c47c3e;color:#9a6533;font-weight:700;font-size:14px;text-decoration:none;padding:10px 20px;border-radius:28px;">Open My Songs</a></p>
+    `, "A personalised song created for you");
 }
 
 app.post("/api/support/contact", aiRateLimit, async (req, res) => {
@@ -2309,6 +2356,7 @@ app.post("/api/admin/orders/send-email", requireAdminAuth, async (req, res) => {
         const sessionId = String(req.body?.session_id || "").trim();
         if (!sessionId) return res.status(400).json({ error: "session_id is required." });
 
+        const requestedKind = String(req.body?.kind || "").trim();
         const session = {
             ...(orderReports.get(sessionId) || {}),
             ...(getTempMusicSession(sessionId) || {}),
@@ -2316,19 +2364,28 @@ app.post("/api/admin/orders/send-email", requireAdminAuth, async (req, res) => {
             sessionId,
         };
         const isPaid = Boolean(session.paid || paidSessions.get(sessionId)?.paid);
+        const isDisputeSupport = requestedKind === "dispute_support";
 
         if (!isValidEmailAddress(session.customerEmail)) {
             return res.status(400).json({ error: "This order has no valid customer e-mail." });
         }
-        if (!session.downloadUrl1 || !session.downloadUrl2) {
+        if (!isDisputeSupport && (!session.downloadUrl1 || !session.downloadUrl2)) {
             return res.status(400).json({ error: "The songs for this order are not available (not generated or expired)." });
         }
 
         const to = normalizeEmailAddress(session.customerEmail);
-        const subject = isPaid
-            ? "Your Memory Tune songs are ready to download"
-            : "Your personalised Memory Tune songs are ready";
-        const html = isPaid ? buildPaidThankYouEmailHtml(session) : buildPendingReminderEmailHtml(session);
+        let subject;
+        let html;
+        if (isDisputeSupport) {
+            subject = "Checking in regarding your Memory Tune order";
+            html = buildDisputeSupportEmailHtml(session);
+        } else if (isPaid) {
+            subject = "Your Memory Tune songs are ready to download";
+            html = buildPaidThankYouEmailHtml(session);
+        } else {
+            subject = "Your personalised Memory Tune songs are ready";
+            html = buildPendingReminderEmailHtml(session);
+        }
 
         const response = await fetch("https://api.resend.com/emails", {
             method: "POST",
@@ -2340,6 +2397,7 @@ app.post("/api/admin/orders/send-email", requireAdminAuth, async (req, res) => {
                 subject,
                 html,
                 text: htmlToPlainText(html),
+                headers: { "X-Entity-Ref-ID": `${sessionId}-${Date.now()}` },
             }),
         });
         if (!response.ok) {
@@ -2347,14 +2405,32 @@ app.post("/api/admin/orders/send-email", requireAdminAuth, async (req, res) => {
             return res.status(502).json({ error: errorText || "Resend rejected the e-mail." });
         }
         const resendResult = await response.json().catch(() => ({}));
+        const nowIso = new Date().toISOString();
+
+        if (isDisputeSupport) {
+            const supportMark = { supportEmailSentAt: nowIso };
+            if (tempMusicSessions.has(sessionId)) upsertTempMusicSession(sessionId, supportMark);
+            if (paidMusicSessions.has(sessionId)) upsertPaidMusicSession(sessionId, supportMark);
+            const rep = orderReports.get(sessionId);
+            if (rep) {
+                orderReports.set(sessionId, { ...rep, ...supportMark });
+                persistOrderReports(sessionId);
+            }
+            return res.json({ ok: true, kind: "dispute_support", to, resend_id: resendResult?.id || null });
+        }
 
         const mark = {
-            adminEmailSentAt: new Date().toISOString(),
+            adminEmailSentAt: nowIso,
             adminEmailKind: isPaid ? "thank_you" : "reminder",
             adminEmailResendId: resendResult?.id || null,
         };
-        upsertTempMusicSession(sessionId, mark);
-        if (isPaid) upsertPaidMusicSession(sessionId, mark);
+        if (tempMusicSessions.has(sessionId)) upsertTempMusicSession(sessionId, mark);
+        if (isPaid && paidMusicSessions.has(sessionId)) upsertPaidMusicSession(sessionId, mark);
+        const rep = orderReports.get(sessionId);
+        if (rep) {
+            orderReports.set(sessionId, { ...rep, ...mark });
+            persistOrderReports(sessionId);
+        }
 
         return res.json({ ok: true, kind: mark.adminEmailKind, to, resend_id: resendResult?.id || null });
     } catch (error) {
@@ -3354,7 +3430,160 @@ app.get("/api/admin/music-archive", requireAdminAuth, (req, res) => {
         count: items.length,
     });
 });
-app.get("/api/admin/orders-report", requireAdminAuth, (req, res) => {
+let lastStripeDisputeSyncMs = 0;
+
+function findOrderSessionIdForStripeEvent(paymentIntentId, chargeEmail) {
+    if (paymentIntentId) {
+        for (const [sid, rep] of orderReports.entries()) {
+            if (rep?.paymentId === paymentIntentId) return sid;
+        }
+        for (const [sid, ps] of paidMusicSessions.entries()) {
+            if (ps?.paymentId === paymentIntentId) return sid;
+        }
+    }
+    const normEmail = normalizeEmailAddress(chargeEmail || "");
+    if (normEmail) {
+        let bestSid = null;
+        let bestTime = -1;
+        for (const [sid, rep] of orderReports.entries()) {
+            if (rep?.paid && normalizeEmailAddress(rep.customerEmail || "") === normEmail) {
+                const t = new Date(rep.paidAt || rep.createdAt || 0).getTime();
+                if (t > bestTime) {
+                    bestTime = t;
+                    bestSid = sid;
+                }
+            }
+        }
+        if (bestSid) return bestSid;
+    }
+    return null;
+}
+
+function attachStripeIssueToOrder({ paymentIntentId, chargeObj, disputeInfo, refundInfo }) {
+    const chargeEmail = normalizeEmailAddress(
+        chargeObj?.billing_details?.email || chargeObj?.receipt_email || ""
+    );
+    const chargeName = String(chargeObj?.billing_details?.name || "").trim();
+    const chargePhone = String(chargeObj?.billing_details?.phone || "").trim();
+    const chargeCreatedIso = chargeObj?.created
+        ? new Date(chargeObj.created * 1000).toISOString()
+        : new Date().toISOString();
+
+    let sid = findOrderSessionIdForStripeEvent(paymentIntentId, chargeEmail);
+    if (!sid) {
+        const fallbackKey = paymentIntentId || chargeObj?.id;
+        if (!fallbackKey) return;
+        sid = `stripe_${fallbackKey}`;
+        const existing = orderReports.get(sid) || {};
+        orderReports.set(sid, {
+            sessionId: sid,
+            clientName: existing.clientName || chargeName || "Stripe Customer",
+            customerEmail: existing.customerEmail || chargeEmail || "",
+            customerPhone: existing.customerPhone || chargePhone || "",
+            occasion: existing.occasion || "Stripe Payment",
+            style: existing.style || "",
+            voiceGender: existing.voiceGender || "",
+            paid: true,
+            orderStatus: disputeInfo ? "contestado" : "reembolsado",
+            amountBrl: existing.amountBrl || (chargeObj?.amount ? chargeObj.amount / 100 : 2.99),
+            paymentId: paymentIntentId || chargeObj?.id || "",
+            paymentStatus: disputeInfo ? `DISPUTE_${String(disputeInfo.status || "").toUpperCase()}` : "REFUNDED",
+            createdAt: existing.createdAt || chargeCreatedIso,
+            paidAt: existing.paidAt || chargeCreatedIso,
+            updatedAt: existing.updatedAt || chargeCreatedIso,
+            ...(disputeInfo ? { disputeInfo } : {}),
+            ...(refundInfo ? { refundInfo } : {}),
+        });
+        persistOrderReports(sid);
+        return;
+    }
+
+    const rep = orderReports.get(sid) || {};
+    const patch = {};
+    if (disputeInfo) patch.disputeInfo = disputeInfo;
+    if (refundInfo) patch.refundInfo = refundInfo;
+    if (!rep.customerEmail && chargeEmail) patch.customerEmail = chargeEmail;
+    if (!rep.clientName && chargeName) patch.clientName = chargeName;
+
+    orderReports.set(sid, {
+        ...rep,
+        ...patch,
+        sessionId: sid,
+    });
+    persistOrderReports(sid);
+
+    if (paidMusicSessions.has(sid)) {
+        upsertPaidMusicSession(sid, patch);
+    }
+}
+
+async function syncStripeDisputesAndRefunds(force = false) {
+    if (!STRIPE_SECRET_KEY) return { skipped: true };
+    const now = Date.now();
+    if (!force && now - lastStripeDisputeSyncMs < 60 * 1000) {
+        return { cached: true };
+    }
+    lastStripeDisputeSyncMs = now;
+
+    try {
+        const stripe = getStripeClient();
+        const [disputesRes, refundsRes] = await Promise.all([
+            stripe.disputes.list({ limit: 100, expand: ["data.charge"] }),
+            stripe.refunds.list({ limit: 100, expand: ["data.charge"] }),
+        ]);
+
+        for (const d of disputesRes?.data || []) {
+            const chargeObj = typeof d.charge === "object" && d.charge ? d.charge : null;
+            const pi = typeof d.payment_intent === "string"
+                ? d.payment_intent
+                : (d.payment_intent?.id || (typeof chargeObj?.payment_intent === "string" ? chargeObj.payment_intent : ""));
+            attachStripeIssueToOrder({
+                paymentIntentId: pi,
+                chargeObj,
+                disputeInfo: {
+                    id: d.id,
+                    status: d.status || "needs_response",
+                    reason: d.reason || "general",
+                    amount: d.amount ? d.amount / 100 : 2.99,
+                    currency: String(d.currency || "gbp").toUpperCase(),
+                    created_at: d.created ? new Date(d.created * 1000).toISOString() : null,
+                    due_by: d.evidence_details?.due_by ? new Date(d.evidence_details.due_by * 1000).toISOString() : null,
+                },
+            });
+        }
+
+        for (const r of refundsRes?.data || []) {
+            if (r.status === "failed" || r.status === "canceled") continue;
+            const chargeObj = typeof r.charge === "object" && r.charge ? r.charge : null;
+            const pi = typeof r.payment_intent === "string"
+                ? r.payment_intent
+                : (r.payment_intent?.id || (typeof chargeObj?.payment_intent === "string" ? chargeObj.payment_intent : ""));
+            attachStripeIssueToOrder({
+                paymentIntentId: pi,
+                chargeObj,
+                refundInfo: {
+                    id: r.id,
+                    status: r.status || "succeeded",
+                    reason: r.reason || "requested_by_customer",
+                    amount: r.amount ? r.amount / 100 : 2.99,
+                    currency: String(r.currency || "gbp").toUpperCase(),
+                    created_at: r.created ? new Date(r.created * 1000).toISOString() : null,
+                },
+            });
+        }
+        return {
+            ok: true,
+            disputes: (disputesRes?.data || []).length,
+            refunds: (refundsRes?.data || []).length,
+        };
+    } catch (err) {
+        console.error("[stripe-sync] Error syncing disputes/refunds:", err.message);
+        return { ok: false, error: err.message };
+    }
+}
+
+app.get("/api/admin/orders-report", requireAdminAuth, async (req, res) => {
+    await syncStripeDisputesAndRefunds(req.query.sync === "1");
     return res.json({
         items: getSortedOrderReports(),
         count: orderReports.size,
