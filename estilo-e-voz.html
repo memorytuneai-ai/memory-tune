@@ -107,6 +107,9 @@
         .voice-card span {
             display: none !important;
         }
+        [hidden] {
+            display: none !important;
+        }
     </style>
 </head>
 
@@ -169,6 +172,25 @@
                         <input type="email" id="clientEmailInput" placeholder="your.name@example.com" required>
                     </div>
                 </div>
+
+                <div id="mySongsNoticeBox" style="margin-top: 16px; padding: 15px 16px; border-radius: 14px; background: rgba(224, 159, 103, 0.09); border: 1px solid rgba(224, 159, 103, 0.35); transition: border-color 0.2s ease, box-shadow 0.2s ease;">
+                    <div style="display: flex; align-items: center; gap: 8px; color: #f3c89b; font-weight: 700; font-size: 0.9rem; margin-bottom: 6px;">
+                        <i class="fa-solid fa-circle-info" style="color: #e09f67;"></i>
+                        <span>Good to know — Where to find your songs</span>
+                    </div>
+                    <p style="margin: 0 0 12px; color: #dcd4cb; font-size: 0.84rem; line-height: 1.5;">
+                        All your created songs (both <strong style="color:#fff;">pending</strong> and <strong style="color:#fff;">paid</strong>) are automatically saved in the <strong style="color:#f3c89b;">My songs</strong> tab at the top of the page. Simply enter this same email address there anytime to listen, complete your order, or download your tracks.
+                    </p>
+                    <label for="mySongsAckCheckbox" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer; padding: 10px 12px; border-radius: 10px; background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.1); user-select: none;">
+                        <input type="checkbox" id="mySongsAckCheckbox" style="width: 18px; height: 18px; min-width: 18px; margin-top: 2px; accent-color: #e09f67; cursor: pointer;">
+                        <span style="color: #f5efe8; font-size: 0.84rem; line-height: 1.45; font-weight: 600;">
+                            I have read and understood that I can find my pending and paid songs anytime in the &ldquo;My songs&rdquo; tab at the top of the page.
+                        </span>
+                    </label>
+                    <p id="mySongsAckError" hidden style="margin: 8px 0 0; color: #f87171; font-size: 0.8rem; font-weight: 600;">
+                        <i class="fa-solid fa-triangle-exclamation"></i> Please tick the box above to confirm before generating your song.
+                    </p>
+                </div>
             </div>
 
             <div class="step-actions-footer">
@@ -188,6 +210,19 @@
         const genreGrid = document.getElementById("genreSelectionGrid");
         const emailInput = document.getElementById("clientEmailInput");
         const btnGenerate = document.getElementById("btnGenerateMusic");
+        const mySongsAckCheckbox = document.getElementById("mySongsAckCheckbox");
+        const mySongsAckError = document.getElementById("mySongsAckError");
+        const mySongsNoticeBox = document.getElementById("mySongsNoticeBox");
+
+        mySongsAckCheckbox?.addEventListener("change", () => {
+            if (mySongsAckCheckbox.checked && mySongsAckError) {
+                mySongsAckError.hidden = true;
+                if (mySongsNoticeBox) {
+                    mySongsNoticeBox.style.borderColor = "rgba(224, 159, 103, 0.35)";
+                    mySongsNoticeBox.style.boxShadow = "none";
+                }
+            }
+        });
 
         if (state.customerEmail) emailInput.value = state.customerEmail;
 
@@ -277,6 +312,16 @@
             if (!emailInput.value.trim() || !emailInput.value.includes("@")) {
                 alert("Please enter a valid email address.");
                 emailInput.focus();
+                return;
+            }
+            if (mySongsAckCheckbox && !mySongsAckCheckbox.checked) {
+                if (mySongsAckError) mySongsAckError.hidden = false;
+                if (mySongsNoticeBox) {
+                    mySongsNoticeBox.style.borderColor = "#f87171";
+                    mySongsNoticeBox.style.boxShadow = "0 0 0 3px rgba(248, 113, 113, 0.18)";
+                    mySongsNoticeBox.scrollIntoView({ behavior: "smooth", block: "center" });
+                }
+                mySongsAckCheckbox.focus();
                 return;
             }
 
