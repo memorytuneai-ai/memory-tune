@@ -835,18 +835,33 @@ function renderLibraryItem(item) {
                     <strong style="color:#ffd54d;font-size:0.95rem;">🎁 Send or schedule gift email</strong>
                     <span style="font-size:0.75rem;color:rgba(245,234,209,0.65);">Send immediately or schedule up to 13 days ahead</span>
                 </div>
-                <form class="gift-schedule-form" style="display:grid;gap:10px;">
+                <form class="gift-schedule-form" autocomplete="off" style="display:grid;gap:10px;">
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-                        <input type="text" name="recipient_name" placeholder="Recipient's name (e.g. Sarah)" value="${escapeHtml(gs?.recipientName || "")}" required
-                            style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
-                        <input type="email" name="recipient_email" placeholder="Recipient's email address" value="${escapeHtml(gs?.recipientEmail || "")}" required
-                            style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                        <label style="display:grid;gap:4px;">
+                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">Who is receiving this gift? (Their name)</span>
+                            <input type="text" name="recipient_name" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="e.g. Sarah" value="${escapeHtml(gs?.recipientName || "")}" required
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                        </label>
+                        <label style="display:grid;gap:4px;">
+                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">Recipient's email address (Their email, not yours)</span>
+                            <input type="email" name="recipient_email" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="e.g. sarah@example.co.uk" value="${escapeHtml(gs?.recipientEmail || "")}" required
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                        </label>
+                    </div>
+                    <div class="gift-self-email-warning" hidden style="padding:9px 12px;border-radius:10px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:0.8rem;line-height:1.45;">
+                        ⚠️ <strong>Heads up:</strong> this matches <strong>your own order email address</strong>. Make sure to enter the <strong>gift recipient's email</strong> above (unless you are sending a test copy to yourself).
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-                        <input type="text" name="sender_name" placeholder="Your name (From)" value="${escapeHtml(gs?.senderName || item.client_name || "")}"
-                            style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
-                        <input type="datetime-local" name="send_at" placeholder="Pick date/time (only if scheduling)"
-                            style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                        <label style="display:grid;gap:4px;">
+                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">From (Your name)</span>
+                            <input type="text" name="sender_name" autocomplete="off" placeholder="Your name" value="${escapeHtml(gs?.senderName || item.client_name || "")}"
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                        </label>
+                        <label style="display:grid;gap:4px;">
+                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">Delivery date &amp; time (optional if sending now)</span>
+                            <input type="datetime-local" name="send_at"
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                        </label>
                     </div>
                     <textarea name="message" rows="2" maxlength="600" placeholder="Add a personal message (optional, e.g. Happy Anniversary!)"
                         style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;resize:vertical;box-sizing:border-box;">${escapeHtml(gs?.message || "")}</textarea>
@@ -883,7 +898,7 @@ function renderLibraryItem(item) {
     const audioControlsAttrs = item.paid ? "" : 'controlsList="nodownload noplaybackrate" disablePictureInPicture';
 
     return `
-        <article class="library-card" data-session-id="${escapeHtml(item.session_id)}" data-paid="${item.paid ? "true" : "false"}">
+        <article class="library-card" data-session-id="${escapeHtml(item.session_id)}" data-paid="${item.paid ? "true" : "false"}" data-order-email="${escapeHtml((item.customer_email || "").toLowerCase())}">
             <div class="library-card-head">
                 <div>
                     <span class="result-badge">${escapeHtml(item.badge) || "Song ready"}</span>
@@ -931,11 +946,23 @@ function bindLibraryActions() {
         const giftPanel = card.querySelector(".gift-schedule-panel");
         const giftForm = card.querySelector(".gift-schedule-form");
         const giftStatus = card.querySelector(".gift-schedule-status");
+        const selfEmailWarn = card.querySelector(".gift-self-email-warning");
+        const recipientEmailField = giftForm?.querySelector('input[name="recipient_email"]');
+        const orderEmailNorm = String(card.dataset.orderEmail || localStorage.getItem("ss_customer_email") || "").trim().toLowerCase();
         const audios = card.querySelectorAll("audio");
+
+        const checkSelfEmailWarning = () => {
+            if (!selfEmailWarn || !recipientEmailField || !orderEmailNorm) return;
+            const val = String(recipientEmailField.value || "").trim().toLowerCase();
+            selfEmailWarn.hidden = !(val && val === orderEmailNorm);
+        };
+        recipientEmailField?.addEventListener("input", checkSelfEmailWarning);
+        recipientEmailField?.addEventListener("change", checkSelfEmailWarning);
 
         toggleGiftBtn?.addEventListener("click", () => {
             if (!giftPanel) return;
             giftPanel.hidden = !giftPanel.hidden;
+            if (!giftPanel.hidden) checkSelfEmailWarning();
         });
 
         const submitGiftRequest = async (sendNow) => {
@@ -953,6 +980,18 @@ function bindLibraryActions() {
                 giftStatus.style.color = "#f87171";
                 giftStatus.textContent = "Please enter the recipient's name and valid email address.";
                 return;
+            }
+
+            if (orderEmailNorm && recipientEmail.toLowerCase() === orderEmailNorm) {
+                const okSelf = window.confirm(
+                    `Heads up: "${recipientEmail}" is your own order email address!\n\n` +
+                    `Click "Cancel" to enter the gift recipient's email address instead, or "OK" if you want to send a test copy to yourself.`
+                );
+                if (!okSelf) {
+                    recipientEmailField?.focus();
+                    recipientEmailField?.select?.();
+                    return;
+                }
             }
 
             let sendAtDate = rawSendAt ? new Date(rawSendAt) : null;
