@@ -75,12 +75,19 @@ const TEMP_MUSIC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const PAID_MUSIC_TTL_MS = 15 * 24 * 60 * 60 * 1000;
 const dynamicCoupons = new Map();
 const INITIAL_PREVIEW_CREDITS = Number(process.env.INITIAL_PREVIEW_CREDITS || 3);
-const PURCHASE_REWARD_CREDITS = Number(process.env.PURCHASE_REWARD_CREDITS || 2);
+const PURCHASE_REWARD_CREDITS = Number(process.env.PURCHASE_REWARD_CREDITS || 3);
+const PREVIEW_WINDOW_MS = 24 * 60 * 60 * 1000;
 let stripeClient = null;
 const WHITELISTED_PREVIEW_PHONES = new Set(
     String(process.env.PREVIEW_WHITELIST_PHONES || "")
         .split(",")
         .map((phone) => phone.replace(/\D/g, ""))
+        .filter(Boolean)
+);
+const WHITELISTED_PREVIEW_EMAILS = new Set(
+    String(process.env.PREVIEW_WHITELIST_EMAILS || "")
+        .split(",")
+        .map((em) => em.trim().toLowerCase())
         .filter(Boolean)
 );
 
@@ -748,6 +755,9 @@ function loadPreviewCreditWallets(entriesOverride) {
             previewCreditWallets.set(entry.phone, {
                 phone: entry.phone,
                 credits: Number(entry.credits || 0),
+                recentTimestamps: Array.isArray(entry.recentTimestamps)
+                    ? entry.recentTimestamps.map(Number).filter((n) => Number.isFinite(n) && n > 0)
+                    : [],
                 usedFreePreviews: Number(entry.usedFreePreviews || 0),
                 paidPurchases: Number(entry.paidPurchases || 0),
                 lastGeneratedAt: entry.lastGeneratedAt || null,
@@ -953,64 +963,140 @@ function isValidEmailAddress(email) {
 }
 
 function isPreviewTestMode(req) {
+    if (!ADMIN_SECRET) return false;
+    const token = req.headers["authorization"]?.replace("Bearer ", "") || req.query.admin_secret || req.body?.admin_secret;
+    if (token !== ADMIN_SECRET) return false;
     return req.query.test === "true" || req.body?.test_mode === true || req.body?.test_mode === "true";
 }
 
 function isPreviewPhoneWhitelisted(phone) {
+    if (!phone) return false;
     return WHITELISTED_PREVIEW_PHONES.has(phone) || WHITELISTED_PREVIEW_PHONES.has(`55${phone}`);
 }
 
-function getPreviewCreditWallet(phone) {
-    const nowIso = new Date().toISOString();
-    const existing = previewCreditWallets.get(phone);
-    if (existing) return existing;
+function isPreviewEmailWhitelisted(email) {
+    if (!email) return false;
+    return WHITELISTED_PREVIEW_EMAILS.has(normalizeEmailAddress(email));
+}
+
+function extractClientIp(req) {
+    const xff = String(req?.headers?.["x-forwarded-for"] || "").split(",")[0].trim();
+    const raw = xff || String(req?.ip || req?.socket?.remoteAddress || "").trim();
+    return raw.replace(/^::ffff:/, "").slice(0, 64);
+}
+
+function formatDurationUntilRenewal(ms) {
+    const safeMs = Math.max(60 * 1000, Number(ms || 0));
+    const totalMinutes = Math.ceil(safeMs / (60 * 1000));
+    const hours = Math.floor(totalMinutes / 60);
+    const mins = totalMinutes % 60;
+    if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+    if (hours > 0) return `${hours}h`;
+    return `${mins}m`;
+}
+
+function getPreviewCreditWallet(walletKey) {
+    const nowMs = Date.now();
+    const nowIso = new Date(nowMs).toISOString();
+    const existing = previewCreditWallets.get(walletKey);
+    if (existing) {
+        const prevList = Array.isArray(existing.recentTimestamps) ? existing.recentTimestamps : [];
+        const activeList = prevList.filter((ts) => nowMs - ts < PREVIEW_WINDOW_MS);
+        const nextCredits = Math.max(0, INITIAL_PREVIEW_CREDITS - activeList.length);
+        if (activeList.length !== prevList.length || existing.credits !== nextCredits) {
+            existing.recentTimestamps = activeList;
+            existing.credits = nextCredits;
+            existing.updatedAt = nowIso;
+            previewCreditWallets.set(walletKey, existing);
+            persistPreviewCreditWallets(walletKey);
+        }
+        return existing;
+    }
 
     const wallet = {
-        phone,
+        phone: walletKey,
         credits: INITIAL_PREVIEW_CREDITS,
+        recentTimestamps: [],
         usedFreePreviews: 0,
         paidPurchases: 0,
         lastGeneratedAt: null,
         createdAt: nowIso,
         updatedAt: nowIso,
     };
-    previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets(phone);
+    previewCreditWallets.set(walletKey, wallet);
+    persistPreviewCreditWallets(walletKey);
     return wallet;
 }
 
-function consumePreviewCredit(phone) {
-    const wallet = getPreviewCreditWallet(phone);
-    if (wallet.credits <= 0) {
-        return { ok: false, credits: 0 };
+function checkAndConsumeDailyPreviewQuota(walletKeys = []) {
+    const uniqueKeys = Array.from(new Set(walletKeys.filter(Boolean)));
+    const nowMs = Date.now();
+
+    // First verify ALL keys have quota available before consuming any
+    for (const key of uniqueKeys) {
+        const wallet = getPreviewCreditWallet(key);
+        if (wallet.recentTimestamps.length >= INITIAL_PREVIEW_CREDITS) {
+            const oldestTs = Math.min(...wallet.recentTimestamps);
+            const renewsAtMs = oldestTs + PREVIEW_WINDOW_MS;
+            const remainingMs = Math.max(60 * 1000, renewsAtMs - nowMs);
+            return {
+                ok: false,
+                credits: 0,
+                renewsAt: new Date(renewsAtMs).toISOString(),
+                renewsInMs: remainingMs,
+            };
+        }
     }
 
-    wallet.credits -= 1;
-    wallet.usedFreePreviews += 1;
-    wallet.lastGeneratedAt = new Date().toISOString();
-    wallet.updatedAt = wallet.lastGeneratedAt;
-    previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets(phone);
-    return { ok: true, credits: wallet.credits };
+    const nowIso = new Date(nowMs).toISOString();
+    let minCreditsRemaining = INITIAL_PREVIEW_CREDITS;
+    for (const key of uniqueKeys) {
+        const wallet = getPreviewCreditWallet(key);
+        wallet.recentTimestamps.push(nowMs);
+        wallet.credits = Math.max(0, INITIAL_PREVIEW_CREDITS - wallet.recentTimestamps.length);
+        wallet.usedFreePreviews += 1;
+        wallet.lastGeneratedAt = nowIso;
+        wallet.updatedAt = nowIso;
+        previewCreditWallets.set(key, wallet);
+        persistPreviewCreditWallets(key);
+        if (wallet.credits < minCreditsRemaining) {
+            minCreditsRemaining = wallet.credits;
+        }
+    }
+
+    return {
+        ok: true,
+        credits: minCreditsRemaining,
+        consumedKeys: uniqueKeys,
+        stampMs: nowMs,
+    };
 }
 
-function refundPreviewCredit(phone) {
-    if (!phone) return;
-    const wallet = getPreviewCreditWallet(phone);
-    wallet.credits += 1;
-    wallet.updatedAt = new Date().toISOString();
-    previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets(phone);
+function refundDailyPreviewQuota(consumedKeys = [], stampMs = 0) {
+    const nowIso = new Date().toISOString();
+    for (const key of consumedKeys) {
+        if (!key) continue;
+        const wallet = getPreviewCreditWallet(key);
+        const idx = stampMs ? wallet.recentTimestamps.lastIndexOf(stampMs) : wallet.recentTimestamps.length - 1;
+        if (idx >= 0) {
+            wallet.recentTimestamps.splice(idx, 1);
+        }
+        wallet.credits = Math.max(0, INITIAL_PREVIEW_CREDITS - wallet.recentTimestamps.length);
+        wallet.updatedAt = nowIso;
+        previewCreditWallets.set(key, wallet);
+        persistPreviewCreditWallets(key);
+    }
 }
 
-function rewardPreviewCredit(phone) {
-    if (!phone || PURCHASE_REWARD_CREDITS <= 0) return null;
-    const wallet = getPreviewCreditWallet(phone);
-    wallet.credits += PURCHASE_REWARD_CREDITS;
+function rewardPreviewCredit(walletKey) {
+    if (!walletKey) return null;
+    const wallet = getPreviewCreditWallet(walletKey);
+    wallet.recentTimestamps = [];
+    wallet.credits = INITIAL_PREVIEW_CREDITS;
     wallet.paidPurchases += 1;
     wallet.updatedAt = new Date().toISOString();
-    previewCreditWallets.set(phone, wallet);
-    persistPreviewCreditWallets(phone);
+    previewCreditWallets.set(walletKey, wallet);
+    persistPreviewCreditWallets(walletKey);
     return wallet;
 }
 
@@ -2701,7 +2787,8 @@ app.post("/api/generate-lyrics", aiRateLimit, async (req, res) => {
 
 
 app.post("/api/music/create", aiRateLimit, async (req, res) => {
-    let consumedPhone = "";
+    let consumedQuotaKeys = [];
+    let consumedQuotaStamp = 0;
     let shouldRefundCredit = false;
     try {
         if (!KIE_SUNO_API_KEY) {
@@ -2727,8 +2814,9 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
 
         const normalizedPhone = normalizeWhatsAppNumber(customerPhone);
         const normalizedEmail = normalizeEmailAddress(customerEmail);
+        const clientIp = extractClientIp(req);
         const testMode = isPreviewTestMode(req);
-        const whitelisted = isPreviewPhoneWhitelisted(normalizedPhone);
+        const whitelisted = isPreviewEmailWhitelisted(normalizedEmail) || (normalizedPhone && normalizedPhone !== "440000000000" && isPreviewPhoneWhitelisted(normalizedPhone));
         const paidSession = sessionId ? paidSessions.get(sessionId) || getPaidMusicSession(sessionId) || getTempMusicSession(sessionId) : null;
         const paidSessionAlreadyGenerated = Boolean(paidSession?.downloadUrl1 && paidSession?.downloadUrl2);
         if (paidSession?.paid && (paidSession?.paidGenerationUsed || paidSessionAlreadyGenerated)) {
@@ -2739,20 +2827,33 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
         }
 
         const hasPaidGeneration = Boolean(paidSession?.paid);
-        let previewAccess = true;
+        let creditsRemaining = null;
 
         if (!testMode && !whitelisted && !hasPaidGeneration) {
-            if (!isValidWhatsAppNumber(normalizedPhone)) {
-                return res.status(400).json({ error: "Enter a valid WhatsApp number with country code to unlock your complimentary preview." });
+            if (!isValidEmailAddress(normalizedEmail)) {
+                return res.status(400).json({ error: "Please enter a valid email address to generate your song preview." });
             }
 
-            const creditUse = consumePreviewCredit(normalizedPhone);
-            if (creditUse.ok) {
-                consumedPhone = normalizedPhone;
-                shouldRefundCredit = true;
-            } else {
-                previewAccess = false;
+            const quotaKeys = [`email:${normalizedEmail}`];
+            if (clientIp && clientIp !== "127.0.0.1" && clientIp !== "::1") {
+                quotaKeys.push(`ip:${clientIp}`);
             }
+
+            const quotaResult = checkAndConsumeDailyPreviewQuota(quotaKeys);
+            if (!quotaResult.ok) {
+                const waitLabel = formatDurationUntilRenewal(quotaResult.renewsInMs);
+                return res.status(429).json({
+                    code: "PREVIEW_LIMIT_REACHED",
+                    renews_at: quotaResult.renewsAt,
+                    renews_in_ms: quotaResult.renewsInMs,
+                    error: `You have reached your limit of ${INITIAL_PREVIEW_CREDITS} complimentary song previews in 24 hours (renews in ${waitLabel}). Open "My songs" to listen to and unlock the songs you have already created — completing an order also unlocks ${INITIAL_PREVIEW_CREDITS} new previews straight away!`,
+                });
+            }
+
+            consumedQuotaKeys = quotaResult.consumedKeys;
+            consumedQuotaStamp = quotaResult.stampMs;
+            creditsRemaining = quotaResult.credits;
+            shouldRefundCredit = true;
         }
 
         const baseUrl = getBaseUrl(req);
@@ -2826,6 +2927,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
                 clientName: String(clientName || "").trim().slice(0, 80),
                 customerPhone: normalizedPhone,
                 customerEmail: normalizedEmail,
+                clientIp,
                 occasion,
                 style: STYLE_DISPLAY_NAMES[musicStyle] || musicStyle || baseStyle,
                 voiceGender: normalizedVoiceGender || "female",
@@ -2846,7 +2948,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
 
         if (!response.ok || data?.code !== 200) {
             if (shouldRefundCredit) {
-                refundPreviewCredit(consumedPhone);
+                refundDailyPreviewQuota(consumedQuotaKeys, consumedQuotaStamp);
                 shouldRefundCredit = false;
             }
             return res.status(response.ok ? 502 : response.status).json({ error: data?.msg || data?.message || "Falha ao iniciar Suno via Kie AI." });
@@ -2855,7 +2957,8 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
         const taskId = data?.data?.taskId || data?.taskId;
         if (!taskId) {
             if (shouldRefundCredit) {
-                refundPreviewCredit(consumedPhone);
+                refundDailyPreviewQuota(consumedQuotaKeys, consumedQuotaStamp);
+                shouldRefundCredit = false;
             }
             return res.status(502).json({ error: "Kie AI did not return a valid taskId." });
         }
@@ -2876,8 +2979,8 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
             conversion_id_1: conversionId1,
             conversion_id_2: conversionId2,
             eta: data?.data?.estimatedTime || data?.estimatedTime || 180,
-            credits_remaining: testMode || whitelisted || hasPaidGeneration ? null : getPreviewCreditWallet(normalizedPhone).credits,
-            preview_access: previewAccess || hasPaidGeneration || testMode || whitelisted,
+            credits_remaining: testMode || whitelisted || hasPaidGeneration ? null : creditsRemaining,
+            preview_access: true,
             test_mode: testMode,
             whitelisted,
             paid_generation: hasPaidGeneration,
@@ -2885,7 +2988,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
         });
     } catch (error) {
         if (shouldRefundCredit) {
-            refundPreviewCredit(consumedPhone);
+            refundDailyPreviewQuota(consumedQuotaKeys, consumedQuotaStamp);
         }
         return res.status(500).json({ error: error.message || "Erro interno ao iniciar Suno via Kie AI." });
     }
@@ -3321,8 +3424,13 @@ function markPaid(sessionId, payload = {}) {
     const tempSession = tempMusicSessions.get(sessionId) || {};
     const existingPaidSession = paidMusicSessions.get(sessionId) || {};
     const alreadyRewarded = Boolean(tempSession.creditRewarded || existingPaidSession.creditRewarded);
-    const customerPhone = tempSession.customerPhone || existingPaidSession.customerPhone || "";
-    const rewardedWallet = alreadyRewarded ? null : rewardPreviewCredit(customerPhone);
+    const customerEmail = normalizeEmailAddress(tempSession.customerEmail || existingPaidSession.customerEmail || "");
+    const savedIp = String(tempSession.clientIp || existingPaidSession.clientIp || "").trim();
+    let rewardedWallet = null;
+    if (!alreadyRewarded) {
+        if (customerEmail) rewardedWallet = rewardPreviewCredit(`email:${customerEmail}`);
+        if (savedIp) rewardPreviewCredit(`ip:${savedIp}`);
+    }
     const alreadyGeneratedMusic = Boolean(
         (tempSession.downloadUrl1 && tempSession.downloadUrl2) ||
         (existingPaidSession.downloadUrl1 && existingPaidSession.downloadUrl2)
