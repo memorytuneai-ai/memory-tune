@@ -749,7 +749,7 @@
         };
 
         function getOrderDate(o) {
-            return new Date(o.paid_at || o.updated_at || o.created_at || 0);
+            return new Date(o.paid_at || o.created_at || o.updated_at || 0);
         }
 
         function isInPeriod(date) {

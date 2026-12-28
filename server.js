@@ -866,6 +866,20 @@ function normalizeTrafficSource(source) {
     };
 }
 
+function inferOriginalCreatedAt(sessionId, fallbackIso = "") {
+    const m = String(sessionId || "").match(/^mt_(\d{13})_/);
+    if (m) {
+        const ms = Number(m[1]);
+        if (ms > 1700000000000 && ms < 2200000000000) {
+            const fbMs = fallbackIso ? new Date(fallbackIso).getTime() : 0;
+            if (!fbMs || Number.isNaN(fbMs) || fbMs > ms + 60 * 1000) {
+                return new Date(ms).toISOString();
+            }
+        }
+    }
+    return fallbackIso || "";
+}
+
 function upsertOrderReport(sessionId, payload = {}, options = {}) {
     if (!sessionId) return null;
     const nowIso = new Date().toISOString();
@@ -873,6 +887,10 @@ function upsertOrderReport(sessionId, payload = {}, options = {}) {
     const isPaid = Boolean(payload.paid ?? existing.paid);
     const existingTraffic = normalizeTrafficSource(existing.trafficSource || {});
     const payloadTraffic = normalizeTrafficSource(payload.trafficSource || payload.traffic_source || {});
+    const resolvedCreatedAt = inferOriginalCreatedAt(sessionId, existing.createdAt || payload.createdAt) || nowIso;
+    const resolvedUpdatedAt = options.preserveTimestamps
+        ? (existing.updatedAt || payload.updatedAt || resolvedCreatedAt)
+        : nowIso;
     const next = {
         ...existing,
         sessionId,
@@ -891,8 +909,8 @@ function upsertOrderReport(sessionId, payload = {}, options = {}) {
         paymentStatus: payload.status ?? payload.paymentStatus ?? existing.paymentStatus ?? (isPaid ? "approved" : "pending"),
         downloadUrl1: payload.downloadUrl1 ?? existing.downloadUrl1 ?? "",
         downloadUrl2: payload.downloadUrl2 ?? existing.downloadUrl2 ?? "",
-        createdAt: existing.createdAt || payload.createdAt || nowIso,
-        updatedAt: nowIso,
+        createdAt: resolvedCreatedAt,
+        updatedAt: resolvedUpdatedAt,
         paidAt: payload.paidAt ?? existing.paidAt ?? null,
         expiresAt: payload.expiresAt ?? existing.expiresAt ?? null,
         trafficSource: {
@@ -1125,24 +1143,24 @@ function pruneExpiredTempMusicSessions() {
     }
 }
 
-function upsertTempMusicSession(sessionId, payload = {}) {
+function upsertTempMusicSession(sessionId, payload = {}, options = {}) {
     if (!sessionId) return null;
 
     const existing = tempMusicSessions.get(sessionId) || {};
-    const createdAt = existing.createdAt || new Date().toISOString();
+    const createdAt = inferOriginalCreatedAt(sessionId, existing.createdAt || payload.createdAt) || new Date().toISOString();
     const nextSession = {
         ...existing,
         ...payload,
         sessionId,
         createdAt,
-        updatedAt: new Date().toISOString(),
-        expiresAt: new Date(Date.now() + TEMP_MUSIC_TTL_MS).toISOString(),
+        updatedAt: options.preserveTimestamps ? (existing.updatedAt || createdAt) : new Date().toISOString(),
+        expiresAt: payload.expiresAt || existing.expiresAt || new Date(Date.now() + TEMP_MUSIC_TTL_MS).toISOString(),
         paid: payload.paid ?? existing.paid ?? false,
     };
 
     tempMusicSessions.set(sessionId, nextSession);
     persistTempMusicSessions(sessionId);
-    upsertOrderReportFromSession(nextSession);
+    upsertOrderReportFromSession(nextSession, options);
     return nextSession;
 }
 
@@ -1321,7 +1339,7 @@ function serializeOrderReport(order) {
         customer_key: order.customerKey || "",
         payment_id: order.paymentId || "",
         payment_status: order.paymentStatus || "",
-        created_at: order.createdAt || "",
+        created_at: inferOriginalCreatedAt(order.sessionId, order.createdAt) || order.createdAt || "",
         paid_at: order.paidAt || "",
         updated_at: order.updatedAt || "",
         expires_at: order.expiresAt || "",
@@ -1505,10 +1523,12 @@ const storageReady = (async () => {
         storage.purgeExpired(["temp_sessions", "paid_sessions"]).catch((error) => console.error("[storage] purge error:", error.message));
     }, 60 * 60 * 1000).unref();
 })();
-syncOrderReportsFromSessions({ skipSync: true });
-syncAllOrderReportsToGoogleSheets();
-pruneExpiredTempMusicSessions();
-pruneExpiredPaidMusicSessions();
+storageReady.then(() => {
+    syncOrderReportsFromSessions({ skipSync: true, preserveTimestamps: true });
+    syncAllOrderReportsToGoogleSheets();
+    pruneExpiredTempMusicSessions();
+    pruneExpiredPaidMusicSessions();
+}).catch((err) => console.error("[storage] post-init sync error:", err));
 setInterval(pruneExpiredTempMusicSessions, 15 * 60 * 1000);
 setInterval(pruneExpiredPaidMusicSessions, 15 * 60 * 1000);
 
