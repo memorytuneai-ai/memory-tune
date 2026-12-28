@@ -4237,9 +4237,8 @@ app.post("/api/payment/stripe/create", async (req, res) => {
         if (finalPrice < 0.30) finalPrice = 0.30;
 
         const stripe = getStripeClient();
-        const checkoutSession = await stripe.checkout.sessions.create({
+        const checkoutParams = {
             mode: "payment",
-            payment_method_types: ["card"],
             success_url: `${baseUrl}/my-songs?session_id=${encodeURIComponent(sessionId)}&stripe_session_id={CHECKOUT_SESSION_ID}&payment=stripe_success`,
             cancel_url: `${baseUrl}/my-songs?session_id=${encodeURIComponent(sessionId)}&payment=stripe_cancel`,
             billing_address_collection: "auto",
@@ -4263,7 +4262,21 @@ app.post("/api/payment/stripe/create", async (req, res) => {
                 customer_phone: normalizedPhone,
                 client_name: clientName || "",
             },
-        });
+        };
+
+        let checkoutSession;
+        try {
+            checkoutSession = await stripe.checkout.sessions.create(checkoutParams);
+        } catch (stripeErr) {
+            if (String(stripeErr?.message || "").includes("payment_method_types")) {
+                checkoutSession = await stripe.checkout.sessions.create({
+                    ...checkoutParams,
+                    payment_method_types: ["card"],
+                });
+            } else {
+                throw stripeErr;
+            }
+        }
 
         upsertTempMusicSession(sessionId, {
             stripeCheckoutSessionId: checkoutSession.id,
