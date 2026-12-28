@@ -875,6 +875,9 @@
                     const rr = o.refund_info?.reason ? o.refund_info.reason.replace(/_/g, " ") : "";
                     if (rr) subReason = `<span class="customer-sub" style="color:#d8b4fe;margin-top:3px;">${escapeHtml(rr)}</span>`;
                 }
+                const giftSub = o.gift_schedule
+                    ? `<span class="customer-sub" style="color:${o.gift_schedule.sentAt ? "var(--green)" : "#ffd54d"};margin-top:3px;">🎁 ${o.gift_schedule.sentAt ? "Gift sent" : "Gift scheduled"} → ${escapeHtml(o.gift_schedule.recipientEmail || "")}</span>`
+                    : "";
 
                 const actionEmailBtn = isIssue
                     ? (o.customer_email
@@ -901,6 +904,7 @@
                                 ${badgeText}
                             </span>
                             ${subReason}
+                            ${giftSub}
                         </td>
                         <td><strong>£${amount}</strong></td>
                         <td>
@@ -941,6 +945,46 @@
                 alert(`Email updated to ${data.customer_email}`);
             } catch (err) {
                 alert(err.message);
+            }
+        };
+
+        window.sendAdminGiftNow = async function (sessionId, btn) {
+            const o = allOrders.find(x => x.session_id === sessionId);
+            if (!o) return;
+            const recipientEmail = document.getElementById("adminGiftEmail")?.value?.trim() || "";
+            const recipientName = document.getElementById("adminGiftName")?.value?.trim() || "";
+            const senderName = document.getElementById("adminGiftSender")?.value?.trim() || "";
+            const message = document.getElementById("adminGiftMsg")?.value?.trim() || "";
+            if (!recipientEmail || !recipientEmail.includes("@")) {
+                alert("Please enter a valid recipient email address.");
+                return;
+            }
+            if (!confirm(`Send the Gift Email immediately to ${recipientEmail}?`)) return;
+            const original = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Sending...';
+            try {
+                const res = await fetch("/api/admin/orders/send-gift", {
+                    method: "POST",
+                    headers: { "Authorization": `Bearer ${getToken()}`, "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        session_id: sessionId,
+                        recipient_email: recipientEmail,
+                        recipient_name: recipientName,
+                        sender_name: senderName,
+                        message
+                    })
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(data.error || "Could not send gift email.");
+                o.gift_schedule = data.gift_schedule;
+                renderDashboard();
+                openDetail(sessionId);
+                alert(`Gift email sent immediately to ${data.to}!`);
+            } catch (err) {
+                alert(err.message);
+                btn.innerHTML = original;
+                btn.disabled = false;
             }
         };
 
@@ -989,6 +1033,33 @@
                 <div class="detail-item"><strong>Phone</strong>${escapeHtml(o.customer_phone || "—")}</div>
                 <div class="detail-item"><strong>Occasion</strong>${escapeHtml(o.occasion || "—")}</div>
                 <div class="detail-item"><strong>Style &amp; Voice</strong>${escapeHtml(o.style || "—")} (${escapeHtml(o.voice_gender || "—")})</div>
+                ${(o.download_url_1 || o.gift_schedule) ? (() => {
+                    const gs = o.gift_schedule || {};
+                    const schedStr = gs.sendAt ? new Date(gs.sendAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
+                    const sentStr = gs.sentAt ? new Date(gs.sentAt).toLocaleString("en-GB", { dateStyle: "short", timeStyle: "short" }) : "";
+                    const statusHtml = gs.recipientEmail
+                        ? (gs.sentAt
+                            ? `<span style="color:var(--green);">✓ Sent on ${escapeHtml(sentStr)} → ${escapeHtml(gs.recipientEmail)}</span>`
+                            : `<span style="color:#ffd54d;">🕒 Scheduled for ${escapeHtml(schedStr)} (UK/UTC) → ${escapeHtml(gs.recipientEmail)}</span>`)
+                        : `<span style="color:var(--muted);">No gift email scheduled yet — you can send one directly below:</span>`;
+                    return `
+                        <div class="detail-item" style="grid-column: 1 / -1; background: rgba(224,159,103,0.08); border: 1px solid rgba(224,159,103,0.3); border-radius: 10px; padding: 12px; margin-top: 4px;">
+                            <strong style="color:var(--copper); margin-bottom:4px;">🎁 Gift Email Delivery</strong>
+                            <div style="font-size:0.8rem; margin-bottom:10px;">${statusHtml}</div>
+                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                                <input id="adminGiftName" type="text" class="filter-input" placeholder="Recipient name (e.g. Wife's name)" value="${escapeHtml(gs.recipientName || "")}">
+                                <input id="adminGiftEmail" type="email" class="filter-input" placeholder="Recipient email" value="${escapeHtml(gs.recipientEmail || "")}">
+                            </div>
+                            <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px; margin-bottom:8px;">
+                                <input id="adminGiftSender" type="text" class="filter-input" placeholder="From name" value="${escapeHtml(gs.senderName || o.client_name || "")}">
+                                <input id="adminGiftMsg" type="text" class="filter-input" placeholder="Personal message (optional)" value="${escapeHtml(gs.message || "")}">
+                            </div>
+                            <button type="button" class="btn btn-primary" onclick='sendAdminGiftNow(${JSON.stringify(o.session_id)}, this)'>
+                                <i class="fa-solid fa-paper-plane"></i> ${gs.sentAt ? "Resend Gift Email Now" : "Send Gift Email Now"}
+                            </button>
+                        </div>
+                    `;
+                })() : ""}
             `;
             const audioBox = document.getElementById("modalAudioBox");
             const a1 = document.getElementById("modalAudio1");

@@ -1307,6 +1307,7 @@ function serializeOrderReport(order) {
         is_refunded: isRefunded,
         dispute_info: disputeInfo,
         refund_info: refundInfo,
+        gift_schedule: order.giftSchedule || getPaidMusicSession(order.sessionId)?.giftSchedule || getTempMusicSession(order.sessionId)?.giftSchedule || null,
         support_email_sent_at: order.supportEmailSentAt || getPaidMusicSession(order.sessionId)?.supportEmailSentAt || "",
         valor: formatOrderAmount(order.amountBrl),
         valor_numero: Number(order.amountBrl || 0),
@@ -2480,51 +2481,155 @@ app.post("/api/support/contact", aiRateLimit, async (req, res) => {
     }
 });
 
-app.post("/api/gift-email/schedule", (req, res) => {
-    const sessionId = String(req.body?.session_id || "").trim();
-    const recipientEmail = normalizeEmailAddress(req.body?.recipient_email || "");
-    const recipientName = String(req.body?.recipient_name || "").trim().slice(0, 80);
-    const senderName = String(req.body?.sender_name || "").trim().slice(0, 80);
-    const message = String(req.body?.message || "").trim().slice(0, 600);
-    const sendAtRaw = String(req.body?.send_at || "").trim();
-
-    if (!sessionId) return res.status(400).json({ error: "session_id is required." });
-    const session = getPaidMusicSession(sessionId);
-    if (!session || !session.paid) {
-        return res.status(404).json({ error: "Paid order not found." });
+async function deliverGiftEmailNow(session, gift) {
+    if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) {
+        throw new Error("Email service is not configured.");
     }
-    if (!session.downloadUrl1 || !session.downloadUrl2) {
-        return res.status(400).json({ error: "Your song files are not ready yet." });
-    }
-    if (!isValidEmailAddress(recipientEmail)) {
-        return res.status(400).json({ error: "Please enter a valid recipient email address." });
-    }
-
-    const sendAtMs = Date.parse(sendAtRaw);
-    if (!sendAtMs || Number.isNaN(sendAtMs)) {
-        return res.status(400).json({ error: "Please choose a valid delivery date and time." });
-    }
-    const now = Date.now();
-    if (sendAtMs <= now + 60 * 1000) {
-        return res.status(400).json({ error: "Please pick a date and time in the future." });
-    }
-    const MAX_WINDOW_MS = 13 * 24 * 60 * 60 * 1000;
-    if (sendAtMs > now + MAX_WINDOW_MS) {
-        return res.status(400).json({ error: "Scheduled delivery is currently available up to 13 days ahead." });
-    }
-
-    const giftSchedule = {
-        recipientEmail,
-        recipientName,
-        senderName: senderName || session.clientName || "",
-        message,
-        sendAt: new Date(sendAtMs).toISOString(),
-        scheduledAt: new Date(now).toISOString(),
-        sentAt: null,
+    const html = buildGiftEmailHtml(gift, session);
+    const payload = {
+        from: RESEND_FROM_EMAIL,
+        to: [normalizeEmailAddress(gift.recipientEmail)],
+        reply_to: getAlignedReplyTo(),
+        subject: `A personalised song created for you by ${gift.senderName || session.clientName || "someone special"}`,
+        html,
+        text: htmlToPlainText(html),
+        headers: { "X-Entity-Ref-ID": `gift-${session.sessionId}-${Date.now()}` },
     };
 
-    upsertPaidMusicSession(sessionId, { giftSchedule });
-    return res.json({ ok: true, gift_schedule: giftSchedule });
+    const resp = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+            Authorization: `Bearer ${RESEND_API_KEY}`,
+            "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+    });
+
+    if (!resp.ok) {
+        const errText = await resp.text().catch(() => "");
+        throw new Error(errText || "Could not send gift email right now.");
+    }
+    const resendData = await resp.json().catch(() => ({}));
+    const updatedGift = {
+        ...gift,
+        sentAt: new Date().toISOString(),
+        resendId: resendData?.id || null,
+    };
+    upsertPaidMusicSession(session.sessionId, { giftSchedule: updatedGift });
+    const rep = orderReports.get(session.sessionId);
+    if (rep) {
+        orderReports.set(session.sessionId, { ...rep, giftSchedule: updatedGift });
+        persistOrderReports(session.sessionId);
+    }
+    return updatedGift;
+}
+
+app.post("/api/gift-email/schedule", async (req, res) => {
+    try {
+        const sessionId = String(req.body?.session_id || "").trim();
+        const recipientEmail = normalizeEmailAddress(req.body?.recipient_email || "");
+        const recipientName = String(req.body?.recipient_name || "").trim().slice(0, 80);
+        const senderName = String(req.body?.sender_name || "").trim().slice(0, 80);
+        const message = String(req.body?.message || "").trim().slice(0, 600);
+        const sendAtRaw = String(req.body?.send_at || "").trim();
+        const sendNowFlag = Boolean(req.body?.send_now);
+
+        if (!sessionId) return res.status(400).json({ error: "session_id is required." });
+        const session = getPaidMusicSession(sessionId) || (paidSessions.get(sessionId)?.paid ? getTempMusicSession(sessionId) : null);
+        if (!session || !session.paid) {
+            return res.status(404).json({ error: "Paid order not found." });
+        }
+        if (!session.downloadUrl1 || !session.downloadUrl2) {
+            return res.status(400).json({ error: "Your song files are not ready yet." });
+        }
+        if (!isValidEmailAddress(recipientEmail)) {
+            return res.status(400).json({ error: "Please enter a valid recipient email address." });
+        }
+
+        const now = Date.now();
+        const sendAtMs = sendAtRaw ? Date.parse(sendAtRaw) : 0;
+        const shouldSendImmediately = sendNowFlag || (sendAtMs > 0 && sendAtMs <= now + 2 * 60 * 1000);
+
+        if (shouldSendImmediately) {
+            const baseGift = {
+                recipientEmail,
+                recipientName,
+                senderName: senderName || session.clientName || "",
+                message,
+                sendAt: new Date(now).toISOString(),
+                scheduledAt: new Date(now).toISOString(),
+                sentAt: null,
+            };
+            const deliveredGift = await deliverGiftEmailNow({ ...session, sessionId }, baseGift);
+            return res.json({ ok: true, sent_now: true, gift_schedule: deliveredGift });
+        }
+
+        if (!sendAtMs || Number.isNaN(sendAtMs)) {
+            return res.status(400).json({ error: "Please choose a valid delivery date and time (or click Send gift now)." });
+        }
+        const MAX_WINDOW_MS = 13 * 24 * 60 * 60 * 1000;
+        if (sendAtMs > now + MAX_WINDOW_MS) {
+            return res.status(400).json({ error: "Scheduled delivery is currently available up to 13 days ahead." });
+        }
+
+        const giftSchedule = {
+            recipientEmail,
+            recipientName,
+            senderName: senderName || session.clientName || "",
+            message,
+            sendAt: new Date(sendAtMs).toISOString(),
+            scheduledAt: new Date(now).toISOString(),
+            sentAt: null,
+        };
+
+        upsertPaidMusicSession(sessionId, { giftSchedule });
+        const rep = orderReports.get(sessionId);
+        if (rep) {
+            orderReports.set(sessionId, { ...rep, giftSchedule });
+            persistOrderReports(sessionId);
+        }
+        return res.json({ ok: true, sent_now: false, gift_schedule: giftSchedule });
+    } catch (err) {
+        console.error("[gift-email] schedule/send error:", err.message);
+        return res.status(500).json({ error: err.message || "Could not process gift email." });
+    }
+});
+
+app.post("/api/admin/orders/send-gift", requireAdminAuth, async (req, res) => {
+    try {
+        const sessionId = String(req.body?.session_id || "").trim();
+        if (!sessionId) return res.status(400).json({ error: "session_id is required." });
+
+        const session = {
+            ...(orderReports.get(sessionId) || {}),
+            ...(getTempMusicSession(sessionId) || {}),
+            ...(getPaidMusicSession(sessionId) || {}),
+            sessionId,
+        };
+        if (!session.downloadUrl1 || !session.downloadUrl2) {
+            return res.status(400).json({ error: "This order does not have audio files available." });
+        }
+
+        const existingGift = session.giftSchedule || {};
+        const recipientEmail = normalizeEmailAddress(req.body?.recipient_email || existingGift.recipientEmail || "");
+        if (!isValidEmailAddress(recipientEmail)) {
+            return res.status(400).json({ error: "Please enter a valid recipient email address." });
+        }
+        const gift = {
+            recipientEmail,
+            recipientName: String(req.body?.recipient_name ?? existingGift.recipientName ?? "").trim().slice(0, 80),
+            senderName: String(req.body?.sender_name ?? existingGift.senderName ?? session.clientName ?? "").trim().slice(0, 80),
+            message: String(req.body?.message ?? existingGift.message ?? "").trim().slice(0, 600),
+            sendAt: existingGift.sendAt || new Date().toISOString(),
+            scheduledAt: existingGift.scheduledAt || new Date().toISOString(),
+            sentAt: null,
+        };
+
+        const delivered = await deliverGiftEmailNow(session, gift);
+        return res.json({ ok: true, to: recipientEmail, gift_schedule: delivered });
+    } catch (err) {
+        return res.status(500).json({ error: err.message || "Could not send gift email." });
+    }
 });
 
 async function processScheduledGiftEmails() {
@@ -2542,34 +2647,8 @@ async function processScheduledGiftEmails() {
         if (!sendAtMs || Number.isNaN(sendAtMs) || sendAtMs > now) continue;
 
         try {
-            const html = buildGiftEmailHtml(gift, s);
-            const payload = {
-                from: RESEND_FROM_EMAIL,
-                to: [normalizeEmailAddress(gift.recipientEmail)],
-                reply_to: getAlignedReplyTo(),
-                subject: `A personalised song created for you by ${gift.senderName || s.clientName || "someone special"}`,
-                html,
-                text: htmlToPlainText(html),
-            };
-
-            const resp = await fetch("https://api.resend.com/emails", {
-                method: "POST",
-                headers: {
-                    Authorization: `Bearer ${RESEND_API_KEY}`,
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(payload),
-            });
-
-            if (resp.ok) {
-                upsertPaidMusicSession(s.sessionId, {
-                    giftSchedule: { ...gift, sentAt: new Date().toISOString() },
-                });
-                sent++;
-            } else {
-                const errText = await resp.text().catch(() => "");
-                console.warn(`[gift-email] failed for ${s.sessionId}: ${resp.status} ${errText}`);
-            }
+            await deliverGiftEmailNow(s, gift);
+            sent++;
         } catch (err) {
             console.warn(`[gift-email] error for ${s.sessionId}:`, err.message);
         }

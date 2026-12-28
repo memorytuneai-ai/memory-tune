@@ -805,11 +805,14 @@ function renderLibraryItem(item) {
     const gsFormatted = gs?.sendAt
         ? new Date(gs.sendAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
         : "";
+    const gsSentFormatted = gs?.sentAt
+        ? new Date(gs.sentAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
+        : "";
     const giftBannerHtml = gs
         ? `<div class="gift-scheduled-banner" style="margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);color:#bbf7d0;font-size:0.88rem;line-height:1.45;">
                 ${gs.sentAt
-                    ? `<strong>✓ Gift email sent</strong> to ${escapeHtml(gs.recipientEmail || "")}.`
-                    : `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(gsFormatted)}</strong> → ${escapeHtml(gs.recipientEmail || "")}. You're all set — no further action needed!`}
+                    ? `<strong>✓ Gift email sent</strong> to <strong>${escapeHtml(gs.recipientEmail || "")}</strong> (${escapeHtml(gsSentFormatted)}). Ask them to check Junk/Spam if needed, or click &ldquo;🎁 Send / schedule gift&rdquo; to resend.`
+                    : `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(gsFormatted)}</strong> → ${escapeHtml(gs.recipientEmail || "")}. You're all set — or open below if you want to send it right now!`}
            </div>`
         : `<div class="gift-scheduled-banner" hidden style="margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);color:#bbf7d0;font-size:0.88rem;line-height:1.45;"></div>`;
 
@@ -820,7 +823,7 @@ function renderLibraryItem(item) {
                 ${getVideoButton(1, item.video_url_1, item.video_task_id_1)}
                 ${getVideoButton(2, item.video_url_2, item.video_task_id_2)}
                 <button type="button" class="btn btn-outline" data-action="download-lyrics-pdf"><i class="fa-solid fa-file-pdf"></i> Download Lyrics (PDF)</button>
-                <button type="button" class="btn btn-outline" data-action="toggle-gift-form">${gs ? "🎁 Change gift schedule" : "🎁 Schedule as a gift"}</button>
+                <button type="button" class="btn btn-outline" data-action="toggle-gift-form">${gs ? "🎁 Send / edit gift email" : "🎁 Send or schedule as a gift"}</button>
           `
         : (item.lyrics ? `<button type="button" class="btn btn-outline" data-action="download-lyrics-pdf"><i class="fa-solid fa-file-pdf"></i> View Lyrics (PDF)</button>` : "");
 
@@ -828,27 +831,28 @@ function renderLibraryItem(item) {
         ? `
             ${giftBannerHtml}
             <div class="gift-schedule-panel" hidden style="margin-top:16px;padding:18px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.35);">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-                    <strong style="color:#ffd54d;font-size:0.95rem;">🎁 Schedule gift email delivery</strong>
-                    <span style="font-size:0.75rem;color:rgba(245,234,209,0.65);">Up to 13 days ahead</span>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                    <strong style="color:#ffd54d;font-size:0.95rem;">🎁 Send or schedule gift email</strong>
+                    <span style="font-size:0.75rem;color:rgba(245,234,209,0.65);">Send immediately or schedule up to 13 days ahead</span>
                 </div>
                 <form class="gift-schedule-form" style="display:grid;gap:10px;">
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-                        <input type="text" name="recipient_name" placeholder="Recipient's name (e.g. Sarah)" required
+                        <input type="text" name="recipient_name" placeholder="Recipient's name (e.g. Sarah)" value="${escapeHtml(gs?.recipientName || "")}" required
                             style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
-                        <input type="email" name="recipient_email" placeholder="Recipient's email address" required
+                        <input type="email" name="recipient_email" placeholder="Recipient's email address" value="${escapeHtml(gs?.recipientEmail || "")}" required
                             style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
-                        <input type="text" name="sender_name" placeholder="Your name (From)" value="${escapeHtml(item.client_name || "")}"
+                        <input type="text" name="sender_name" placeholder="Your name (From)" value="${escapeHtml(gs?.senderName || item.client_name || "")}"
                             style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
-                        <input type="datetime-local" name="send_at" required
+                        <input type="datetime-local" name="send_at" placeholder="Pick date/time (only if scheduling)"
                             style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
                     </div>
-                    <textarea name="message" rows="2" maxlength="600" placeholder="Add a personal message (optional, e.g. Happy Birthday!)"
-                        style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;resize:vertical;box-sizing:border-box;"></textarea>
-                    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-                        <button type="submit" class="btn btn-primary" style="padding:10px 20px;font-size:0.88rem;">Schedule gift email</button>
+                    <textarea name="message" rows="2" maxlength="600" placeholder="Add a personal message (optional, e.g. Happy Anniversary!)"
+                        style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;resize:vertical;box-sizing:border-box;">${escapeHtml(gs?.message || "")}</textarea>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary" data-gift-mode="now" style="padding:10px 18px;font-size:0.86rem;">⚡ Send gift right now</button>
+                        <button type="submit" class="btn btn-outline" data-gift-mode="schedule" style="padding:10px 18px;font-size:0.86rem;">🕒 Schedule for chosen date/time</button>
                         <span class="gift-schedule-status" style="font-size:0.84rem;color:#eadfbf;"></span>
                     </div>
                 </form>
@@ -934,25 +938,34 @@ function bindLibraryActions() {
             giftPanel.hidden = !giftPanel.hidden;
         });
 
-        giftForm?.addEventListener("submit", async (event) => {
-            event.preventDefault();
-            if (!giftStatus) return;
-            const submitBtn = giftForm.querySelector('button[type="submit"]');
+        const submitGiftRequest = async (sendNow) => {
+            if (!giftForm || !giftStatus) return;
+            const nowBtn = giftForm.querySelector('[data-gift-mode="now"]');
+            const schedBtn = giftForm.querySelector('[data-gift-mode="schedule"]');
             const fd = new FormData(giftForm);
+            const recipientName = String(fd.get("recipient_name") || "").trim();
+            const recipientEmail = String(fd.get("recipient_email") || "").trim();
+            const senderName = String(fd.get("sender_name") || "").trim();
+            const message = String(fd.get("message") || "").trim();
             const rawSendAt = String(fd.get("send_at") || "").trim();
-            const sendAtDate = rawSendAt ? new Date(rawSendAt) : null;
-            if (!sendAtDate || Number.isNaN(sendAtDate.getTime())) {
+
+            if (!recipientName || !recipientEmail || !recipientEmail.includes("@")) {
                 giftStatus.style.color = "#f87171";
-                giftStatus.textContent = "Please choose a valid date and time.";
+                giftStatus.textContent = "Please enter the recipient's name and valid email address.";
                 return;
             }
 
-            if (submitBtn) {
-                submitBtn.disabled = true;
-                submitBtn.textContent = "Scheduling...";
+            let sendAtDate = rawSendAt ? new Date(rawSendAt) : null;
+            if (!sendNow && (!sendAtDate || Number.isNaN(sendAtDate.getTime()))) {
+                giftStatus.style.color = "#f87171";
+                giftStatus.textContent = "Please pick a date and time (or click 'Send gift right now').";
+                return;
             }
+
+            if (nowBtn) nowBtn.disabled = true;
+            if (schedBtn) schedBtn.disabled = true;
             giftStatus.style.color = "#eadfbf";
-            giftStatus.textContent = "";
+            giftStatus.textContent = sendNow ? "Sending gift email right now..." : "Scheduling...";
 
             try {
                 const resp = await fetch(apiUrl("/api/gift-email/schedule"), {
@@ -960,41 +973,58 @@ function bindLibraryActions() {
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         session_id: sessionId,
-                        recipient_name: String(fd.get("recipient_name") || "").trim(),
-                        recipient_email: String(fd.get("recipient_email") || "").trim(),
-                        sender_name: String(fd.get("sender_name") || "").trim(),
-                        message: String(fd.get("message") || "").trim(),
-                        send_at: sendAtDate.toISOString(),
+                        recipient_name: recipientName,
+                        recipient_email: recipientEmail,
+                        sender_name: senderName,
+                        message,
+                        send_now: sendNow,
+                        send_at: sendAtDate && !Number.isNaN(sendAtDate.getTime()) ? sendAtDate.toISOString() : "",
                     }),
                 });
                 const data = await resp.json().catch(() => ({}));
-                if (!resp.ok) throw new Error(data.error || "Could not schedule gift email.");
+                if (!resp.ok) throw new Error(data.error || "Could not process gift email.");
 
-                const formatted = sendAtDate.toLocaleString("en-GB", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                });
-                const recipientEmail = String(fd.get("recipient_email") || "").trim();
                 const banner = card.querySelector(".gift-scheduled-banner");
-                if (banner) {
-                    banner.innerHTML = `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(formatted)}</strong> → ${escapeHtml(recipientEmail)}. You're all set — no further action needed!`;
-                    banner.hidden = false;
+                if (data.sent_now) {
+                    if (banner) {
+                        banner.innerHTML = `<strong>✓ Gift email sent right now</strong> to <strong>${escapeHtml(recipientEmail)}</strong>! Ask them to check their Junk/Spam folder just in case.`;
+                        banner.hidden = false;
+                    }
+                    giftStatus.style.color = "#4ade80";
+                    giftStatus.textContent = `✓ Sent to ${recipientEmail}!`;
+                } else {
+                    const formatted = sendAtDate.toLocaleString("en-GB", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                    });
+                    if (banner) {
+                        banner.innerHTML = `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(formatted)}</strong> → ${escapeHtml(recipientEmail)}. You're all set!`;
+                        banner.hidden = false;
+                    }
+                    giftStatus.style.color = "#4ade80";
+                    giftStatus.textContent = `✓ Scheduled for ${formatted}.`;
                 }
                 if (giftPanel) giftPanel.hidden = true;
-                if (toggleGiftBtn) toggleGiftBtn.textContent = "🎁 Change gift schedule";
-                giftStatus.style.color = "#4ade80";
-                giftStatus.textContent = `✓ Scheduled for ${formatted}.`;
-                if (submitBtn) submitBtn.textContent = "Update schedule";
+                if (toggleGiftBtn) toggleGiftBtn.textContent = "🎁 Send / edit gift email";
             } catch (err) {
                 giftStatus.style.color = "#f87171";
                 giftStatus.textContent = err.message || "Something went wrong.";
-                if (submitBtn) submitBtn.textContent = "Schedule gift email";
             } finally {
-                if (submitBtn) submitBtn.disabled = false;
+                if (nowBtn) nowBtn.disabled = false;
+                if (schedBtn) schedBtn.disabled = false;
             }
+        };
+
+        giftForm?.querySelector('[data-gift-mode="now"]')?.addEventListener("click", () => {
+            submitGiftRequest(true);
+        });
+
+        giftForm?.addEventListener("submit", async (event) => {
+            event.preventDefault();
+            submitGiftRequest(false);
         });
 
         const isCardPaid = card.dataset.paid === "true";
