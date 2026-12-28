@@ -45,9 +45,9 @@ window.MT_OCCASIONS = {
         fields: [
             { id: "v_lovedOneName", label: "1. What is your loved one's name?", type: "text", placeholder: "e.g. Sophie / Oliver", required: true },
             { id: "v_howMet", label: "2. How did you meet? What was your first impression of them?", type: "textarea", placeholder: "Where you met, what caught your eye...", rows: 2, required: true },
-            { id: "v_specialMemory", label: "3. What is your most special memory together?", type: "textarea", placeholder: "A trip, a quiet night in, a funny moment...", rows: 2, required: true },
-            { id: "v_loveMost", label: "4. What do you love most about this person?", type: "textarea", placeholder: "Their smile, kindness, laugh, how safe they make you feel...", rows: 2, required: true },
-            { id: "v_message", label: "5. What would you like to say to them through this song?", type: "textarea", placeholder: "Your message from the heart for this Valentine's Day...", rows: 2, required: true },
+            { id: "v_specialMemory", label: "3. What is your most special memory together?", type: "textarea", placeholder: "A trip, a quiet night in, a funny moment...", rows: 2, required: false },
+            { id: "v_loveMost", label: "4. What do you love most about this person?", type: "textarea", placeholder: "Their smile, kindness, laugh, how safe they make you feel...", rows: 2, required: false },
+            { id: "v_message", label: "5. What would you like to say to them through this song?", type: "textarea", placeholder: "Your message from the heart for this Valentine's Day...", rows: 2, required: false },
             { id: "v_extra", label: "6. Would you like to add any special details, memories or messages that haven't been mentioned in the previous questions? (Optional)", type: "textarea", placeholder: "Pet names, inside jokes, special dates or promises...", rows: 2, required: false }
         ]
     },
@@ -58,9 +58,9 @@ window.MT_OCCASIONS = {
         fields: [
             { id: "r_forWho", label: "1. Who is this song for? What is their name?", type: "text", placeholder: "e.g. My wife Isabella / My partner James", required: true },
             { id: "r_loveStory", label: "2. How would you describe your love story?", type: "textarea", placeholder: "How it began and how your journey together has unfolded...", rows: 2, required: true },
-            { id: "r_whatMakesSpecial", label: "3. What makes your relationship special?", type: "textarea", placeholder: "The little habits, connection and partnership you share...", rows: 2, required: true },
-            { id: "r_unforgettableMoment", label: "4. Is there an unforgettable moment you'd like to share?", type: "textarea", placeholder: "A holiday, an anniversary, a moment you always talk about...", rows: 2, required: true },
-            { id: "r_feelings", label: "5. What feelings would you like to express through this song?", type: "textarea", placeholder: "Love, gratitude, admiration, forever...", rows: 2, required: true },
+            { id: "r_whatMakesSpecial", label: "3. What makes your relationship special?", type: "textarea", placeholder: "The little habits, connection and partnership you share...", rows: 2, required: false },
+            { id: "r_unforgettableMoment", label: "4. Is there an unforgettable moment you'd like to share?", type: "textarea", placeholder: "A holiday, an anniversary, a moment you always talk about...", rows: 2, required: false },
+            { id: "r_feelings", label: "5. What feelings would you like to express through this song?", type: "textarea", placeholder: "Love, gratitude, admiration, forever...", rows: 2, required: false },
             { id: "r_extra", label: "6. Is there a special story, detail or declaration of love you'd like to include in the song? (Optional)", type: "textarea", placeholder: "Nicknames, places, inside jokes or a special phrase...", rows: 2, required: false }
         ]
     },
@@ -70,10 +70,10 @@ window.MT_OCCASIONS = {
         intro: "Celebrate their special day with memories, affection and heartfelt birthday wishes.",
         fields: [
             { id: "b_personName", label: "1. What is the name of the person celebrating their birthday?", type: "text", placeholder: "e.g. Charlotte", required: true },
-            { id: "b_age", label: "2. How old are they turning?", type: "text", placeholder: "e.g. 30, 50, 18 (or prefer not to mention)", required: true },
+            { id: "b_age", label: "2. How old are they turning?", type: "text", placeholder: "e.g. 30, 50, 18 (or prefer not to mention)", required: false },
             { id: "b_relationship", label: "3. What is your relationship with this person?", type: "text", placeholder: "e.g. My daughter, husband, mum, best friend...", required: true },
-            { id: "b_whySpecial", label: "4. What makes this person so special to you?", type: "textarea", placeholder: "Their warmth, humour, strength, generosity...", rows: 2, required: true },
-            { id: "b_wishes", label: "5. What message or birthday wishes would you like to share through the song?", type: "textarea", placeholder: "What you wish for their new year of life...", rows: 2, required: true },
+            { id: "b_whySpecial", label: "4. What makes this person so special to you?", type: "textarea", placeholder: "Their warmth, humour, strength, generosity...", rows: 2, required: false },
+            { id: "b_wishes", label: "5. What message or birthday wishes would you like to share through the song?", type: "textarea", placeholder: "What you wish for their new year of life...", rows: 2, required: false },
             { id: "b_extra", label: "6. Would you like to share a special memory, personal quality or message about this person? (Optional)", type: "textarea", placeholder: "A funny story, family tradition or favourite memory...", rows: 2, required: false }
         ]
     },
@@ -84,9 +84,9 @@ window.MT_OCCASIONS = {
         fields: [
             { id: "p_personName", label: "1. What is the name of the person you want to propose to?", type: "text", placeholder: "e.g. Emily", required: true },
             { id: "p_howBegan", label: "2. How did your love story begin?", type: "textarea", placeholder: "How you first met and fell for each other...", rows: 2, required: true },
-            { id: "p_whenRealised", label: "3. When did you realise this person was the one?", type: "textarea", placeholder: "The moment you knew you wanted forever together...", rows: 2, required: true },
-            { id: "p_whyForever", label: "4. What makes you want to spend the rest of your life with them?", type: "textarea", placeholder: "Who they are and the life you dream of building...", rows: 2, required: true },
-            { id: "p_proposalWords", label: "5. What would you like to say when you ask them to marry you?", type: "textarea", placeholder: "Your heartfelt words leading up to 'Will you marry me?'...", rows: 2, required: true },
+            { id: "p_whenRealised", label: "3. When did you realise this person was the one?", type: "textarea", placeholder: "The moment you knew you wanted forever together...", rows: 2, required: false },
+            { id: "p_whyForever", label: "4. What makes you want to spend the rest of your life with them?", type: "textarea", placeholder: "Who they are and the life you dream of building...", rows: 2, required: false },
+            { id: "p_proposalWords", label: "5. What would you like to say when you ask them to marry you?", type: "textarea", placeholder: "Your heartfelt words leading up to 'Will you marry me?'...", rows: 2, required: false },
             { id: "p_extra", label: "6. Is there a special detail from your love story or a promise you'd like to include in the song? (Optional)", type: "textarea", placeholder: "A special place, date, nickname or lifelong promise...", rows: 2, required: false }
         ]
     },
@@ -97,9 +97,9 @@ window.MT_OCCASIONS = {
         fields: [
             { id: "ba_babyName", label: "1. What is your baby's name? (If your baby hasn't been born yet, you can share the name you've chosen.)", type: "text", placeholder: "e.g. Theo / Grace / Little miracle", required: true },
             { id: "ba_firstFeeling", label: "2. How did you feel when you discovered you were going to become a parent?", type: "textarea", placeholder: "Joy, happy tears, excitement, disbelief...", rows: 2, required: true },
-            { id: "ba_specialMoment", label: "3. What has been the most special moment of this journey so far?", type: "textarea", placeholder: "Hearing the heartbeat, the first kick, preparing the nursery...", rows: 2, required: true },
-            { id: "ba_hopesDreams", label: "4. What are your biggest hopes and dreams for your baby?", type: "textarea", placeholder: "Happiness, kindness, courage, feeling endlessly loved...", rows: 2, required: true },
-            { id: "ba_message", label: "5. What message would you like your child to hear through this song?", type: "textarea", placeholder: "Words of love for them to carry through life...", rows: 2, required: true },
+            { id: "ba_specialMoment", label: "3. What has been the most special moment of this journey so far?", type: "textarea", placeholder: "Hearing the heartbeat, the first kick, preparing the nursery...", rows: 2, required: false },
+            { id: "ba_hopesDreams", label: "4. What are your biggest hopes and dreams for your baby?", type: "textarea", placeholder: "Happiness, kindness, courage, feeling endlessly loved...", rows: 2, required: false },
+            { id: "ba_message", label: "5. What message would you like your child to hear through this song?", type: "textarea", placeholder: "Words of love for them to carry through life...", rows: 2, required: false },
             { id: "ba_extra", label: "6. Is there a special story, tribute or message you'd like to leave for your baby? (Optional)", type: "textarea", placeholder: "Parents' or family names, meaning of their name, etc.", rows: 2, required: false }
         ]
     },
@@ -111,8 +111,8 @@ window.MT_OCCASIONS = {
             { id: "t_dedicatedTo", label: "1. Who is this song dedicated to?", type: "text", placeholder: "e.g. Margaret / Dad / Mum & Dad", required: true },
             { id: "t_relationship", label: "2. What is your relationship with this person?", type: "text", placeholder: "e.g. My mother, father, grandmother, mentor, friend...", required: true },
             { id: "t_whatTheyDo", label: "3. What has this person done, or what do they do, that means so much to you?", type: "textarea", placeholder: "Their sacrifices, guidance, care and constant support...", rows: 2, required: true },
-            { id: "t_specialMemory", label: "4. What is your most special memory together?", type: "textarea", placeholder: "A childhood memory, a conversation, a family moment...", rows: 2, required: true },
-            { id: "t_thankFor", label: "5. What would you most like to thank this person for?", type: "textarea", placeholder: "What you want them to know from the bottom of your heart...", rows: 2, required: true },
+            { id: "t_specialMemory", label: "4. What is your most special memory together?", type: "textarea", placeholder: "A childhood memory, a conversation, a family moment...", rows: 2, required: false },
+            { id: "t_thankFor", label: "5. What would you most like to thank this person for?", type: "textarea", placeholder: "What you want them to know from the bottom of your heart...", rows: 2, required: false },
             { id: "t_extra", label: "6. Is there a special story, quality or message you'd like to add to this tribute? (Optional)", type: "textarea", placeholder: "Sayings they always use, family traditions or qualities...", rows: 2, required: false }
         ]
     },
@@ -123,9 +123,9 @@ window.MT_OCCASIONS = {
         fields: [
             { id: "a_dedicatedTo", label: "1. Who would you like to dedicate this song to?", type: "text", placeholder: "e.g. Amelia", required: true },
             { id: "a_whatHappened", label: "2. What happened between you?", type: "textarea", placeholder: "Share honestly from the heart...", rows: 2, required: true },
-            { id: "a_missMost", label: "3. What do you miss most about this person or your relationship?", type: "textarea", placeholder: "Their laugh, daily conversations, being together...", rows: 2, required: true },
-            { id: "a_understandFeelings", label: "4. What would you like this person to understand about your feelings?", type: "textarea", placeholder: "How much they truly mean to you and your sincere regret...", rows: 2, required: true },
-            { id: "a_rebuildMessage", label: "5. What would you like to say to help rebuild your relationship?", type: "textarea", placeholder: "Your promise and hope for moving forward together...", rows: 2, required: true },
+            { id: "a_missMost", label: "3. What do you miss most about this person or your relationship?", type: "textarea", placeholder: "Their laugh, daily conversations, being together...", rows: 2, required: false },
+            { id: "a_understandFeelings", label: "4. What would you like this person to understand about your feelings?", type: "textarea", placeholder: "How much they truly mean to you and your sincere regret...", rows: 2, required: false },
+            { id: "a_rebuildMessage", label: "5. What would you like to say to help rebuild your relationship?", type: "textarea", placeholder: "Your promise and hope for moving forward together...", rows: 2, required: false },
             { id: "a_extra", label: "6. Is there something you haven't been able to say yet, or a feeling you'd like to express through this song? (Optional)", type: "textarea", placeholder: "Any special memory or unspoken words...", rows: 2, required: false }
         ]
     },
