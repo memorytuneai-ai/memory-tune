@@ -297,18 +297,32 @@
                         </p>
                     </div>
 
-                    <!-- Price Card -->
+                    <!-- Price Card (Visual 1: Editorial Clean + Automatic 31 Dec Promo Switch) -->
                     <div class="hero-pricing-box">
                         <div class="pricing-box-left">
-                            <div class="pricing-val-wrap">
-                                <strong class="pricing-val-number">£2.99</strong>
+                            <div class="pricing-val-wrap" style="display:flex;flex-direction:column;align-items:center;">
+                                <div id="homePromoOldWrap" style="display:flex;align-items:center;gap:6px;margin-bottom:2px;">
+                                    <span style="color:#9e8e82;text-decoration:line-through;text-decoration-color:#c85a32;text-decoration-thickness:1.8px;font-size:0.82rem;font-weight:700;">£4.99</span>
+                                    <span style="background:#f6e4d6;color:#9b5c36;font-size:0.65rem;font-weight:800;letter-spacing:0.04em;padding:1px 6px;border-radius:999px;">-40%</span>
+                                </div>
+                                <strong class="pricing-val-number" id="homeMainPrice">£2.99</strong>
                                 <div class="pricing-val-brush"></div>
                             </div>
                         </div>
                         <div class="pricing-box-divider"></div>
                         <div class="pricing-box-right">
-                            <div style="font-weight: 700; color: #9b5c36; margin-bottom: 4px;">Special Offer &bull; One-off Payment</div>
-                            A one-of-a-kind song, made just for you. <span style="display:inline-block; font-weight:600; color:#6b5244;">No subscription, no recurring charges.</span>
+                            <div id="homeOfferHeading" style="font-weight: 700; color: #9b5c36; margin-bottom: 4px;">Year-End Offer &bull; Until 31 Dec</div>
+                            <div id="homeCountdownRow" style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin-bottom:5px;">
+                                <span style="color:#7d6859;font-size:0.74rem;font-weight:600;margin-right:2px;">Ends in:</span>
+                                <span id="homeCdD" style="background:#231c18;color:#f9dfc7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:0.72rem;padding:2px 6px;border-radius:6px;">00d</span>
+                                <span style="color:#9b5c36;font-weight:700;font-size:0.72rem;">:</span>
+                                <span id="homeCdH" style="background:#231c18;color:#f9dfc7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:0.72rem;padding:2px 6px;border-radius:6px;">00h</span>
+                                <span style="color:#9b5c36;font-weight:700;font-size:0.72rem;">:</span>
+                                <span id="homeCdM" style="background:#231c18;color:#f9dfc7;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:0.72rem;padding:2px 6px;border-radius:6px;">00m</span>
+                                <span style="color:#9b5c36;font-weight:700;font-size:0.72rem;">:</span>
+                                <span id="homeCdS" style="background:#9b5c36;color:#ffffff;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-weight:700;font-size:0.72rem;padding:2px 6px;border-radius:6px;">00s</span>
+                            </div>
+                            A one-of-a-kind song, made just for you. <span style="display:inline-block; font-weight:600; color:#3b2e27;">One-off payment &bull; No subscription.</span>
                         </div>
                     </div>
 
@@ -371,6 +385,44 @@
     </main>
 
     <script>
+        (function () {
+            const PROMO_END_MS = Date.parse('2027-01-01T00:00:00Z');
+            const oldWrap = document.getElementById('homePromoOldWrap');
+            const mainPrice = document.getElementById('homeMainPrice');
+            const heading = document.getElementById('homeOfferHeading');
+            const cdRow = document.getElementById('homeCountdownRow');
+            const elD = document.getElementById('homeCdD');
+            const elH = document.getElementById('homeCdH');
+            const elM = document.getElementById('homeCdM');
+            const elS = document.getElementById('homeCdS');
+
+            function tickPromo() {
+                const diff = PROMO_END_MS - Date.now();
+                if (diff <= 0) {
+                    if (oldWrap) oldWrap.style.display = 'none';
+                    if (cdRow) cdRow.style.display = 'none';
+                    if (mainPrice) mainPrice.textContent = '£4.99';
+                    if (heading) heading.innerHTML = 'Special Offer &bull; One-off Payment';
+                    return false;
+                }
+                const d = Math.floor(diff / 86400000);
+                const h = Math.floor((diff % 86400000) / 3600000);
+                const m = Math.floor((diff % 3600000) / 60000);
+                const s = Math.floor((diff % 60000) / 1000);
+                if (elD) elD.textContent = String(d).padStart(2, '0') + 'd';
+                if (elH) elH.textContent = String(h).padStart(2, '0') + 'h';
+                if (elM) elM.textContent = String(m).padStart(2, '0') + 'm';
+                if (elS) elS.textContent = String(s).padStart(2, '0') + 's';
+                return true;
+            }
+
+            if (tickPromo()) {
+                const timer = setInterval(() => {
+                    if (!tickPromo()) clearInterval(timer);
+                }, 1000);
+            }
+        })();
+
         document.getElementById('homeCreateSongBtn')?.addEventListener('click', () => {
             if (typeof window.fbq === 'function') {
                 window.fbq('track', 'ViewContent', { content_name: 'Home CTA Click' });

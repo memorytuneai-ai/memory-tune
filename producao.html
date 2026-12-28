@@ -189,7 +189,7 @@
 
             <div id="previewInfoBanner" hidden style="margin: 14px 0 6px; padding: 10px 14px; border-radius: 10px; background: rgba(224, 159, 103, 0.1); border: 1px solid rgba(224, 159, 103, 0.28); color: #eadfbf; font-size: 0.82rem; line-height: 1.45; text-align: center;">
                 <i class="fa-solid fa-headphones" style="color:#e09f67; margin-right:5px;"></i>
-                <strong>1-minute studio preview:</strong> your full ~3-minute songs are already composed — unlock below for <strong>£2.99</strong> to hear every verse &amp; download both HD tracks.
+                <strong>1-minute studio preview:</strong> your full ~3-minute songs are already composed — unlock below for <strong class="js-dynamic-price">£2.99</strong> to hear every verse &amp; download both HD tracks.
             </div>
 
             <div class="dual-players-grid">
@@ -234,10 +234,16 @@
                 </div>
             </div>
 
-            <!-- Unlock Offer Card (£2.99) -->
+            <!-- Unlock Offer Card -->
             <div class="master-checkout-box" id="unlockBox" hidden style="margin-top: 28px;">
-                <div class="pricing-display-group">
-                    <span class="price-main" style="color: #e09f67;">£2.99</span>
+                <div id="prodPromoCountdown" style="margin: 0 auto 8px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(224, 159, 103, 0.14); border: 1px solid rgba(224, 159, 103, 0.35); color: #f5d4b3; font-size: 0.76rem; font-weight: 700;">
+                    <i class="fa-regular fa-clock" style="color:#e09f67;"></i>
+                    <span>Year-End Offer until 31 Dec &bull; Ends in <span id="prodCdText" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">--d --h --m --s</span></span>
+                </div>
+                <div class="pricing-display-group" style="display:flex;align-items:baseline;justify-content:center;gap:10px;">
+                    <span id="prodOldPrice" style="color: #8c827a; text-decoration: line-through; text-decoration-color: #c85a32; text-decoration-thickness: 2px; font-size: 1.25rem; font-weight: 700;">£4.99</span>
+                    <span class="price-main js-dynamic-price" id="prodMainPrice" style="color: #e09f67;">£2.99</span>
+                    <span id="prodSaveBadge" style="background: rgba(224,159,103,0.18); color: #f3c89b; font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;">-40%</span>
                 </div>
                 <span class="price-subtext">Single one-off payment &bull; Immediate unlock of both full HD Master tracks &amp; Lyrics PDF</span>
 
@@ -248,7 +254,7 @@
 
                 <button type="button" class="btn-checkout-stripe" id="btnStripeCheckout" disabled style="border-radius: 14px; padding: 15px 20px; font-size: 0.95rem;">
                     <i class="fa-solid fa-lock"></i>
-                    <span>Unlock Full Songs (£2.99 &bull; One-off)</span>
+                    <span id="btnStripeCheckoutLabel">Unlock Full Songs (£2.99 &bull; One-off)</span>
                     <i class="fa-solid fa-arrow-right"></i>
                 </button>
 
@@ -259,12 +265,49 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261227-v3"></script>
+    <script src="funnel-state.js?v=20261228-promo"></script>
     <script>
         window.renderFunnelStepper(5);
         const state = window.loadFunnelState();
         const API_BASE = window.location.origin;
         const PREVIEW_LIMIT_SECONDS = 60; // 1-minute preview
+        const PROMO_END_MS = window.MT_PROMO_END_MS || Date.parse("2027-01-01T00:00:00Z");
+
+        function getActivePriceGbp() {
+            return Date.now() < PROMO_END_MS ? 2.99 : 4.99;
+        }
+
+        (function initProductionPromoClock() {
+            const cdWrap = document.getElementById("prodPromoCountdown");
+            const cdText = document.getElementById("prodCdText");
+            const oldPrice = document.getElementById("prodOldPrice");
+            const saveBadge = document.getElementById("prodSaveBadge");
+            const btnLabel = document.getElementById("btnStripeCheckoutLabel");
+
+            function syncUi() {
+                const diff = PROMO_END_MS - Date.now();
+                const priceStr = `£${getActivePriceGbp().toFixed(2)}`;
+                document.querySelectorAll(".js-dynamic-price").forEach(el => { el.textContent = priceStr; });
+                if (btnLabel) btnLabel.innerHTML = `Unlock Full Songs (${priceStr} &bull; One-off)`;
+
+                if (diff <= 0) {
+                    if (cdWrap) cdWrap.hidden = true;
+                    if (oldPrice) oldPrice.hidden = true;
+                    if (saveBadge) saveBadge.hidden = true;
+                    return false;
+                }
+                const d = String(Math.floor(diff / 86400000)).padStart(2, "0");
+                const h = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, "0");
+                const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
+                const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
+                if (cdText) cdText.textContent = `${d}d : ${h}h : ${m}m : ${s}s`;
+                return true;
+            }
+
+            if (syncUi()) {
+                const t = setInterval(() => { if (!syncUi()) clearInterval(t); }, 1000);
+            }
+        })();
 
         const productionStatusText = document.getElementById("productionStatusLabel");
         const studioEq = document.getElementById("studioEq");
@@ -429,15 +472,16 @@
         }
 
         btnStripeCheckout.addEventListener("click", async () => {
+            const activePrice = getActivePriceGbp();
             btnStripeCheckout.disabled = true;
             btnStripeCheckout.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing secure checkout...';
             window.trackPixel("InitiateCheckout", {
                 content_name: "Personalised Song Master HD",
-                value: 2.99,
+                value: activePrice,
                 currency: "GBP",
                 num_items: 1
             });
-            window.trackGa("begin_checkout", { value: 2.99, currency: "GBP" });
+            window.trackGa("begin_checkout", { value: activePrice, currency: "GBP" });
 
             try {
                 const res = await fetch(`${API_BASE}/api/payment/stripe/create`, {
@@ -459,9 +503,10 @@
                 localStorage.setItem("ss_customer_phone", state.customerPhone);
                 window.location.href = data.checkout_url;
             } catch (err) {
+                const priceStr = `£${getActivePriceGbp().toFixed(2)}`;
                 alert(err.message);
                 btnStripeCheckout.disabled = false;
-                btnStripeCheckout.innerHTML = '<i class="fa-solid fa-lock"></i> <span>Unlock Both Full Songs (£2.99)</span> <i class="fa-solid fa-arrow-right"></i>';
+                btnStripeCheckout.innerHTML = `<i class="fa-solid fa-lock"></i> <span id="btnStripeCheckoutLabel">Unlock Full Songs (${priceStr} &bull; One-off)</span> <i class="fa-solid fa-arrow-right"></i>`;
             }
         });
 

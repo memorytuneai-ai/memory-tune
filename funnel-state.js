@@ -3,7 +3,12 @@
  */
 
 window.MT_STORAGE_KEY = 'mt_funnel_draft';
-window.MT_PRICE_GBP = 2.99;
+window.MT_PROMO_END_MS = Date.parse('2027-01-01T00:00:00Z');
+window.MT_PROMO_PRICE_GBP = 2.99;
+window.MT_REGULAR_PRICE_GBP = 4.99;
+window.isMtPromoActive = function () { return Date.now() < window.MT_PROMO_END_MS; };
+window.getMtPriceGbp = function () { return window.isMtPromoActive() ? window.MT_PROMO_PRICE_GBP : window.MT_REGULAR_PRICE_GBP; };
+window.MT_PRICE_GBP = window.getMtPriceGbp();
 
 window.MT_GENRES = [
     { id: "Modern emotional pop", name: "Romantic Pop", icon: "fa-heart", desc: "Warm, uplifting and modern", sample: "love-story.mp3" },

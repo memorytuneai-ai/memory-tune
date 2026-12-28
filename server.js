@@ -32,8 +32,9 @@ const GLOBAL_BASE_URL = process.env.BASE_URL || "https://memorytune.co.uk";
 const KIE_SUNO_MODEL = process.env.KIE_SUNO_MODEL || "V6";
 const KIE_SUNO_CALLBACK_URL = process.env.KIE_SUNO_CALLBACK_URL || "";
 const KIE_SUNO_NEGATIVE_TAGS = process.env.KIE_SUNO_NEGATIVE_TAGS || "";
-const PROMO_END = new Date("2026-08-01T02:59:59Z").getTime();
-const isPromo = Date.now() < PROMO_END;
+const PROMO_END = new Date("2027-01-01T00:00:00Z").getTime();
+const PROMO_PRICE_GBP = 2.99;
+const REGULAR_PRICE_GBP = 4.99;
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || "";
 const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY || "";
@@ -50,7 +51,7 @@ const LEGACY_PAYPAL_PRICE_GBP = Number(process.env.PAYPAL_PRICE_GBP || 2.99);
 const LEGACY_PAYPAL_CURRENCY = process.env.PAYPAL_CURRENCY || "GBP";
 const LEGACY_PAYPAL_TITLE = process.env.PAYPAL_TITLE || "Memory Tune personalised song";
 const CHECKOUT_TITLE = process.env.CHECKOUT_TITLE || process.env.STRIPE_TITLE || LEGACY_PAYPAL_TITLE;
-const getCheckoutPriceGbp = () => 2.99;
+const getCheckoutPriceGbp = () => (Date.now() < PROMO_END ? PROMO_PRICE_GBP : REGULAR_PRICE_GBP);
 const STRIPE_CURRENCY = String(process.env.STRIPE_CURRENCY || "gbp").toLowerCase();
 const PAYPAL_PRICE_GBP = LEGACY_PAYPAL_PRICE_GBP;
 const PAYPAL_CURRENCY = LEGACY_PAYPAL_CURRENCY;
@@ -230,15 +231,23 @@ app.get("/health", (req, res) => {
 });
 
 app.get("/api/payment/config", (req, res) => {
+    const currentAmount = getCheckoutPriceGbp();
+    const promoActive = Date.now() < PROMO_END;
     res.json({
         provider: "stripe",
-        amount: getCheckoutPriceGbp(),
+        amount: currentAmount,
+        regular_amount: REGULAR_PRICE_GBP,
+        is_promo: promoActive,
+        promo_end: new Date(PROMO_END).toISOString(),
         currency: STRIPE_CURRENCY,
         title: CHECKOUT_TITLE,
         stripe: {
             enabled: !!(STRIPE_PUBLISHABLE_KEY && STRIPE_SECRET_KEY && STRIPE_WEBHOOK_SECRET),
             publishable_key: STRIPE_PUBLISHABLE_KEY || null,
-            amount: getCheckoutPriceGbp(),
+            amount: currentAmount,
+            regular_amount: REGULAR_PRICE_GBP,
+            is_promo: promoActive,
+            promo_end: new Date(PROMO_END).toISOString(),
             currency: STRIPE_CURRENCY,
             title: CHECKOUT_TITLE,
         },
@@ -350,7 +359,9 @@ async function applyStripeCheckoutSuccess(sessionId, checkoutSession, req) {
             typeof checkoutSession.payment_intent === "string"
                 ? checkoutSession.payment_intent
                 : checkoutSession.payment_intent?.id || checkoutSession.id;
+        const paidAmountGbp = checkoutSession.amount_total ? (checkoutSession.amount_total / 100) : getCheckoutPriceGbp();
         markPaid(sessionId, { paymentId: paymentIntentId, status: "STRIPE_PAID" });
+        upsertOrderReport(sessionId, { paid: true, amountBrl: paidAmountGbp }, { skipSync: true });
 
         if (!alreadySentCapi) {
             const sentStamp = new Date().toISOString();
@@ -2143,12 +2154,13 @@ function buildPaidThankYouEmailHtml(session) {
 
 function buildPendingReminderEmailHtml(session) {
     const name = escapeHtml(session.clientName || "there");
+    const priceLabel = `£${getCheckoutPriceGbp().toFixed(2)}`;
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
     return emailShell(`
         <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
         <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your personalised songs are ready</h1>
         <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#3d3530;">We finished composing two unique versions of your story at Memory Tune, and both previews are saved in your personal library waiting for you.</p>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">Whenever you would like to listen, you can open your library below to play your samples and unlock both full-length tracks in high quality for a <strong>single one-off payment of £2.99</strong> (no subscription or hidden fees):</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">Whenever you would like to listen, you can open your library below to play your samples and unlock both full-length tracks in high quality for a <strong>single one-off payment of ${priceLabel}</strong> (no subscription or hidden fees):</p>
         <p style="margin:0 0 20px;">
             <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Listen to my songs</a>
         </p>
@@ -2158,12 +2170,13 @@ function buildPendingReminderEmailHtml(session) {
 
 function buildLastDayReminderEmailHtml(session) {
     const name = escapeHtml(session.clientName || "there");
+    const priceLabel = `£${getCheckoutPriceGbp().toFixed(2)}`;
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
     return emailShell(`
         <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
         <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your saved songs expire tomorrow</h1>
         <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3d3530;">Just a gentle note that your two personalised Memory Tune songs will be removed from temporary storage in <strong>24 hours</strong>.</p>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">If you would still like to keep them, you can listen again and unlock both full-length tracks for a <strong>single one-off payment of £2.99</strong> (no subscription or recurring charges) in your personal library today:</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">If you would still like to keep them, you can listen again and unlock both full-length tracks for a <strong>single one-off payment of ${priceLabel}</strong> (no subscription or recurring charges) in your personal library today:</p>
         <p style="margin:0 0 20px;">
             <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Open My Songs</a>
         </p>
@@ -4311,8 +4324,11 @@ app.post("/api/payment/stripe/confirm", async (req, res) => {
         const phone = session?.customerPhone || tempSession?.customerPhone || "";
         const wallet = phone ? previewCreditWallets.get(phone) : null;
 
+        const confirmedAmount = checkoutSession.amount_total ? (checkoutSession.amount_total / 100) : getCheckoutPriceGbp();
+
         return res.json({
             paid: isPaid,
+            amount: confirmedAmount,
             payment_id: session?.paymentId || null,
             payment_status: session?.status || checkoutSession.payment_status || null,
             credits_remaining: wallet ? wallet.credits : null,

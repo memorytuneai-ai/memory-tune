@@ -9,7 +9,15 @@ const CUSTOMER_LIBRARY_KEY_STORAGE = "ss_customer_library_key";
 const CUSTOMER_PHONE_STORAGE_KEY = "ss_customer_phone";
 const CURRENT_SESSION_KEY = "ss_current_music_session";
 const PREVIEW_SECONDS = 60;
+const PROMO_END_MS = Date.parse("2027-01-01T00:00:00Z");
 let stripeCheckoutEnabled = false;
+let currentCheckoutPriceGbp = Date.now() < PROMO_END_MS ? 2.99 : 4.99;
+
+function getDisplayPriceGbp() {
+    const val = Number(currentCheckoutPriceGbp);
+    if (Number.isFinite(val) && val > 0) return val;
+    return Date.now() < PROMO_END_MS ? 2.99 : 4.99;
+}
 
 function escapeHtml(str) {
     return String(str || "")
@@ -788,9 +796,10 @@ function renderLibraryItem(item) {
     const statusLabel = item.paid ? "Payment approved" : "Payment pending";
     const previewUrl1 = item.preview_url_1 || item.download_url_1 || "";
     const previewUrl2 = item.preview_url_2 || item.download_url_2 || "";
+    const priceStr = `£${getDisplayPriceGbp().toFixed(2)}`;
     const paymentButton = item.paid
         ? ""
-        : `${stripeCheckoutEnabled ? `<button type="button" class="btn btn-primary" data-action="primary">Complete payment (£2.99 &bull; One-off)</button>` : ""}`;
+        : `${stripeCheckoutEnabled ? `<button type="button" class="btn btn-primary" data-action="primary">Complete payment (${priceStr} &bull; One-off)</button>` : ""}`;
     const getVideoButton = (version, videoUrl, videoTaskId) => {
         if (videoUrl) {
             return `<button type="button" class="btn btn-outline btn-video is-ready" data-action="download-video-${version}" data-url="${videoUrl}">Download Video ${version}</button>`;
@@ -887,7 +896,7 @@ function renderLibraryItem(item) {
     const unpaidPreviewBanner = item.paid
         ? ""
         : `<div style="margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; background: rgba(196, 124, 62, 0.12); border: 1px solid rgba(212, 175, 55, 0.32); color: #f5ead1; font-size: 0.84rem; line-height: 1.45;">
-                🎧 <strong>1-minute preview:</strong> unlock both full ~3-minute HD songs below for a <strong>single one-off payment of £2.99</strong> (no subscription or recurring charges).
+                🎧 <strong>1-minute preview:</strong> unlock both full ~3-minute HD songs below for a <strong>single one-off payment of ${priceStr}</strong> (no subscription or recurring charges).
            </div>`;
     const previewEndedHtml = item.paid
         ? ""
@@ -1382,6 +1391,9 @@ async function loadLibrary() {
     const shouldRetryAfterPayment = Boolean(sessionId && paymentStatus);
     const paymentConfig = await fetchPaymentConfig().catch(() => null);
     stripeCheckoutEnabled = Boolean(paymentConfig?.stripe?.enabled);
+    if (paymentConfig?.amount) {
+        currentCheckoutPriceGbp = Number(paymentConfig.amount);
+    }
 
     if (sessionId && stripeSessionId) {
         try {
@@ -1393,22 +1405,23 @@ async function loadLibrary() {
                 const alreadyTracked = localStorage.getItem(purchaseTrackKey) === "1";
                 if (!alreadyTracked) {
                     try { localStorage.setItem(purchaseTrackKey, "1"); } catch {}
+                    const paidVal = Number(confirmResult.amount || getDisplayPriceGbp());
                     trackPixel("Purchase", {
                         content_name: "Memory Tune personalised song",
                         content_ids: ["memory-tune-personalised-song"],
                         content_type: "product",
-                        value: confirmResult.amount || 2.99,
+                        value: paidVal,
                         currency: "GBP",
                     }, { eventID: `purchase_${sessionId}` });
                     trackGa("purchase", {
                         transaction_id: sessionId,
-                        value: confirmResult.amount || 2.99,
+                        value: paidVal,
                         currency: "GBP",
                         items: [{ item_id: "memory-tune-personalised-song", item_name: "Memory Tune personalised song", quantity: 1 }],
                     });
                     trackGa("conversion_event_purchase", {
                         transaction_id: sessionId,
-                        value: confirmResult.amount || 2.99,
+                        value: paidVal,
                         currency: "GBP",
                     });
                 }
