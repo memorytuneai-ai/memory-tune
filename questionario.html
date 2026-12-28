@@ -83,7 +83,7 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261223-v2"></script>
+    <script src="funnel-state.js?v=20261228-q7"></script>
     <script>
         window.renderFunnelStepper(2);
         const state = window.loadFunnelState();
@@ -103,19 +103,23 @@
         let html = "";
         occConfig.fields.forEach((field) => {
             const val = state.fields[field.id] || "";
-            const isFull = field.type === "textarea" || occConfig.ownLyrics;
+            const isFull = true;
             const req = field.required ? "required" : "";
             html += `
                 <div class="input-field-group ${isFull ? 'field-full-width' : ''}">
                     <label for="${field.id}">${field.label} ${field.required ? '<span style="color:#e09f67">*</span>' : ''}</label>
                     ${field.type === "textarea"
-                        ? `<textarea id="${field.id}" name="${field.id}" rows="${field.rows || 3}" placeholder="${field.placeholder || ''}" ${req}>${val}</textarea>`
-                        : `<input type="${field.type || 'text'}" id="${field.id}" name="${field.id}" value="${val}" placeholder="${field.placeholder || ''}" ${req}>`
+                        ? `<textarea id="${field.id}" name="${field.id}" rows="${field.rows || 2}" placeholder="${field.placeholder || ''}" ${req}></textarea>`
+                        : `<input type="${field.type || 'text'}" id="${field.id}" name="${field.id}" placeholder="${field.placeholder || ''}" ${req}>`
                     }
                 </div>
             `;
         });
         dynamicFields.innerHTML = html;
+        occConfig.fields.forEach((field) => {
+            const el = document.getElementById(field.id);
+            if (el && state.fields[field.id]) el.value = state.fields[field.id];
+        });
 
         dynamicFields.querySelectorAll("input, textarea").forEach((el) => {
             el.addEventListener("input", () => {

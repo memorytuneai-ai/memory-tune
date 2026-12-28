@@ -165,10 +165,14 @@
 
             <div class="contact-details-box">
                 <h3 class="contact-box-title"><i class="fa-solid fa-bell"></i> Where should we send your finished song?</h3>
-                <p class="contact-box-desc">Enter your email so you can receive notifications and recover your song anytime.</p>
-                <div class="contact-inputs-grid" style="grid-template-columns: 1fr;">
+                <p class="contact-box-desc">Enter your name and email so you can receive notifications and recover your song anytime.</p>
+                <div class="contact-inputs-grid">
                     <div class="input-group">
-                        <label for="clientEmailInput"><i class="fa-regular fa-envelope"></i> E-mail Address <span style="color:#e09f67">*</span></label>
+                        <label for="clientNameInput"><i class="fa-regular fa-user"></i> Your First Name <span style="color:#e09f67">*</span></label>
+                        <input type="text" id="clientNameInput" placeholder="e.g. Sarah" required>
+                    </div>
+                    <div class="input-group">
+                        <label for="clientEmailInput"><i class="fa-regular fa-envelope"></i> Your E-mail Address <span style="color:#e09f67">*</span></label>
                         <input type="email" id="clientEmailInput" placeholder="your.name@example.com" required>
                     </div>
                 </div>
@@ -213,16 +217,19 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261227-v3"></script>
+    <script src="funnel-state.js?v=20261228-q7"></script>
     <script>
         window.renderFunnelStepper(4);
         const state = window.loadFunnelState();
         const genreGrid = document.getElementById("genreSelectionGrid");
+        const clientNameInput = document.getElementById("clientNameInput");
         const emailInput = document.getElementById("clientEmailInput");
         const btnGenerate = document.getElementById("btnGenerateMusic");
         const mySongsAckCheckbox = document.getElementById("mySongsAckCheckbox");
         const mySongsAckError = document.getElementById("mySongsAckError");
         const mySongsNoticeBox = document.getElementById("mySongsNoticeBox");
+
+        if (state.fields?.clientName && clientNameInput) clientNameInput.value = state.fields.clientName;
 
         mySongsAckCheckbox?.addEventListener("change", () => {
             if (mySongsAckCheckbox.checked && mySongsAckError) {
@@ -303,6 +310,11 @@
             });
         });
 
+        clientNameInput?.addEventListener("input", () => {
+            state.fields = state.fields || {};
+            state.fields.clientName = clientNameInput.value.trim();
+            window.saveFunnelState(state);
+        });
         emailInput.addEventListener("input", () => { state.customerEmail = emailInput.value.trim(); window.saveFunnelState(state); });
 
         function buildFullLyrics() {
@@ -319,6 +331,11 @@
         }
 
         btnGenerate.addEventListener("click", async () => {
+            if (clientNameInput && !clientNameInput.value.trim()) {
+                alert("Please enter your first name.");
+                clientNameInput.focus();
+                return;
+            }
             if (!emailInput.value.trim() || !emailInput.value.includes("@")) {
                 alert("Please enter a valid email address.");
                 emailInput.focus();
@@ -344,6 +361,10 @@
             state.audioUrl1 = null;
             state.audioUrl2 = null;
             state.customerEmail = emailInput.value.trim();
+            if (clientNameInput) {
+                state.fields = state.fields || {};
+                state.fields.clientName = clientNameInput.value.trim();
+            }
             state.customerPhone = state.customerPhone || "+440000000000";
             window.saveFunnelState(state);
 

@@ -75,7 +75,7 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261223-v2"></script>
+    <script src="funnel-state.js?v=20261228-q7"></script>
     <script>
         window.renderFunnelStepper(3);
         const state = window.loadFunnelState();
@@ -124,13 +124,23 @@
             errorBox.hidden = true;
             try {
                 const occConfig = window.MT_OCCASIONS[state.occasion] || window.MT_OCCASIONS["romantic-song"];
+                const briefFields = {};
+                (occConfig.fields || []).forEach((f) => {
+                    if (f.id === "clientName") return;
+                    const val = String((state.fields || {})[f.id] || "").trim();
+                    if (val) {
+                        const cleanLabel = String(f.label || f.id).replace(/^\d+\.\s*/, "").replace(/\s*\(Optional\)\s*$/i, "").trim();
+                        briefFields[cleanLabel] = val;
+                    }
+                });
+                const payloadFields = Object.keys(briefFields).length ? briefFields : (state.fields || {});
                 const response = await fetch(window.location.origin + "/api/generate-lyrics", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         occasionLabel: occConfig.label,
                         style: state.style || "Modern emotional pop",
-                        fields: state.fields || {}
+                        fields: payloadFields
                     })
                 });
                 const data = await response.json();
