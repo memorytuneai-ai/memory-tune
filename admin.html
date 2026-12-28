@@ -231,16 +231,21 @@
                 width: auto;
             }
             /* Collapsed: only Name (2), Status (4), Amount (5) */
-            tbody td:nth-child(2) { order: 1; flex: 1; min-width: 0; }
-            tbody td:nth-child(4) { order: 2; }
-            tbody td:nth-child(5) { order: 3; font-size: 0.9rem; }
+            tbody td:nth-child(2) { order: 1; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+            tbody td:nth-child(4) { order: 2; flex-shrink: 0; }
+            tbody td:nth-child(5) { order: 3; font-size: 0.9rem; flex-shrink: 0; }
             tbody td:nth-child(1),
             tbody td:nth-child(2) .customer-sub,
+            tbody td:nth-child(4) .customer-sub,
+            tbody td:nth-child(4) .status-gift,
             tbody td:nth-child(3),
             tbody td:nth-child(6) {
                 display: none;
             }
             /* Expanded: show everything */
+            tbody tr.is-open td:nth-child(4) .status-gift {
+                display: inline-flex;
+            }
             tbody tr.is-open td:nth-child(1) {
                 display: block;
                 order: 4;
@@ -372,6 +377,13 @@
         .status-pending { background: rgba(251, 191, 36, 0.14); color: var(--amber); }
         .status-disputed { background: rgba(248, 113, 113, 0.18); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.45); }
         .status-refunded { background: rgba(192, 132, 252, 0.16); color: #d8b4fe; border: 1px solid rgba(192, 132, 252, 0.4); }
+        .status-gift { background: rgba(224, 159, 103, 0.14); color: var(--copper); border: 1px solid rgba(224, 159, 103, 0.35); }
+        .status-gift.is-sent { background: rgba(74, 222, 128, 0.12); color: var(--green); border-color: rgba(74, 222, 128, 0.32); }
+        .status-cell-stack { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+        .admin-gift-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+        @media (max-width: 560px) {
+            .admin-gift-grid-2 { grid-template-columns: 1fr; }
+        }
         .disputes-alert-banner {
             display: flex;
             align-items: center;
@@ -876,7 +888,7 @@
                     if (rr) subReason = `<span class="customer-sub" style="color:#d8b4fe;margin-top:3px;">${escapeHtml(rr)}</span>`;
                 }
                 const giftSub = o.gift_schedule
-                    ? `<span class="customer-sub" style="color:${o.gift_schedule.sentAt ? "var(--green)" : "#ffd54d"};margin-top:3px;">🎁 ${o.gift_schedule.sentAt ? "Gift sent" : "Gift scheduled"} → ${escapeHtml(o.gift_schedule.recipientEmail || "")}</span>`
+                    ? `<span class="status-badge status-gift ${o.gift_schedule.sentAt ? "is-sent" : ""}" title="${o.gift_schedule.sentAt ? "Gift sent" : "Gift scheduled"} → ${escapeHtml(o.gift_schedule.recipientEmail || "")}"><i class="fa-solid fa-gift"></i> ${o.gift_schedule.sentAt ? "Gift sent" : "Gift"}</span>`
                     : "";
 
                 const actionEmailBtn = isIssue
@@ -899,12 +911,14 @@
                             <span class="customer-sub">${escapeHtml(shortStyle(o.style))}</span>
                         </td>
                         <td>
-                            <span class="status-badge ${badgeClass}">
-                                <i class="fa-solid ${badgeIcon}"></i>
-                                ${badgeText}
-                            </span>
+                            <div class="status-cell-stack">
+                                <span class="status-badge ${badgeClass}">
+                                    <i class="fa-solid ${badgeIcon}"></i>
+                                    ${badgeText}
+                                </span>
+                                ${giftSub}
+                            </div>
                             ${subReason}
-                            ${giftSub}
                         </td>
                         <td><strong>£${amount}</strong></td>
                         <td>
@@ -1046,11 +1060,11 @@
                         <div class="detail-item" style="grid-column: 1 / -1; background: rgba(224,159,103,0.08); border: 1px solid rgba(224,159,103,0.3); border-radius: 10px; padding: 12px; margin-top: 4px;">
                             <strong style="color:var(--copper); margin-bottom:4px;">🎁 Gift Email Delivery</strong>
                             <div style="font-size:0.8rem; margin-bottom:10px;">${statusHtml}</div>
-                            <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+                            <div class="admin-gift-grid-2">
                                 <input id="adminGiftName" type="text" class="filter-input" placeholder="Recipient name (e.g. Wife's name)" value="${escapeHtml(gs.recipientName || "")}">
                                 <input id="adminGiftEmail" type="email" class="filter-input" placeholder="Recipient email" value="${escapeHtml(gs.recipientEmail || "")}">
                             </div>
-                            <div style="display:grid; grid-template-columns:1fr 2fr; gap:8px; margin-bottom:8px;">
+                            <div class="admin-gift-grid-2">
                                 <input id="adminGiftSender" type="text" class="filter-input" placeholder="From name" value="${escapeHtml(gs.senderName || o.client_name || "")}">
                                 <input id="adminGiftMsg" type="text" class="filter-input" placeholder="Personal message (optional)" value="${escapeHtml(gs.message || "")}">
                             </div>
