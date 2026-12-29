@@ -72,7 +72,7 @@ const PAID_MUSIC_LIBRARY_FILE = path.join(DATA_DIR, ".paid-music-library.json");
 const PREVIEW_CREDIT_WALLETS_FILE = path.join(DATA_DIR, ".preview-credit-wallets.json");
 const ORDER_REPORT_FILE = path.join(DATA_DIR, ".music-orders-report.json");
 const DYNAMIC_COUPONS_FILE = path.join(DATA_DIR, ".dynamic-coupons.json");
-const TEMP_MUSIC_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const TEMP_MUSIC_TTL_MS = 24 * 60 * 60 * 1000;
 const PAID_MUSIC_TTL_MS = 15 * 24 * 60 * 60 * 1000;
 const dynamicCoupons = new Map();
 const INITIAL_PREVIEW_CREDITS = Number(process.env.INITIAL_PREVIEW_CREDITS || 3);
@@ -694,11 +694,25 @@ function loadTempMusicSessions(entriesOverride) {
         }
         if (!Array.isArray(parsed)) return;
 
+        const nowMs = Date.now();
+        let updatedAny = false;
         parsed.forEach((entry) => {
             if (!entry?.sessionId || !entry?.expiresAt) return;
-            if (new Date(entry.expiresAt).getTime() <= Date.now()) return;
+            const createdMs = entry.createdAt ? new Date(entry.createdAt).getTime() : 0;
+            const cappedExpiresMs = (!entry.paid && createdMs > 0)
+                ? Math.min(new Date(entry.expiresAt).getTime(), createdMs + TEMP_MUSIC_TTL_MS)
+                : new Date(entry.expiresAt).getTime();
+            if (cappedExpiresMs <= nowMs) {
+                updatedAny = true;
+                return;
+            }
+            if (cappedExpiresMs !== new Date(entry.expiresAt).getTime()) {
+                entry.expiresAt = new Date(cappedExpiresMs).toISOString();
+                updatedAny = true;
+            }
             tempMusicSessions.set(entry.sessionId, entry);
         });
+        loadTempMusicSessions.hadCappedUpdates = updatedAny;
     } catch (error) {
         console.error("Erro ao carregar biblioteca temporaria de musicas", error);
     }
@@ -1509,8 +1523,19 @@ const storageReady = (async () => {
     for (const [name, loader, persister, map] of collections) {
         const rows = await storage.loadCollection(name);
         if (rows.length) {
-            loader(rows);
-            seedSyncCache(name, map);
+            if (name === "temp_sessions") {
+                const rawCloneMap = new Map(rows.filter((r) => r?.sessionId).map((r) => [String(r.sessionId), { ...r }]));
+                loader(rows);
+                if (loadTempMusicSessions.hadCappedUpdates) {
+                    seedSyncCache(name, rawCloneMap);
+                    persister();
+                } else {
+                    seedSyncCache(name, map);
+                }
+            } else {
+                loader(rows);
+                seedSyncCache(name, map);
+            }
         } else {
             // First run on an empty database: import the legacy JSON files once
             loader();
@@ -2159,7 +2184,7 @@ function buildPendingReminderEmailHtml(session) {
     return emailShell(`
         <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
         <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your personalised songs are ready</h1>
-        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#3d3530;">We finished composing two unique versions of your story at Memory Tune, and both previews are saved in your personal library waiting for you.</p>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.65;color:#3d3530;">We finished composing two unique versions of your story at Memory Tune, and both previews are saved in your personal library for <strong>24 hours</strong>.</p>
         <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">Whenever you would like to listen, you can open your library below to play your samples and unlock both full-length tracks in high quality for a <strong>single one-off payment of ${priceLabel}</strong> (no subscription or hidden fees):</p>
         <p style="margin:0 0 20px;">
             <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Listen to my songs</a>
@@ -2174,14 +2199,14 @@ function buildLastDayReminderEmailHtml(session) {
     const myUrl = escapeHtml(`${GLOBAL_BASE_URL}/my-songs?session_id=${encodeURIComponent(session.sessionId || "")}`);
     return emailShell(`
         <p style="margin:0 0 14px;font-size:16px;color:#1f1916;">Hello ${name},</p>
-        <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your saved songs expire tomorrow</h1>
-        <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3d3530;">Just a gentle note that your two personalised Memory Tune songs will be removed from temporary storage in <strong>24 hours</strong>.</p>
-        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">If you would still like to keep them, you can listen again and unlock both full-length tracks for a <strong>single one-off payment of ${priceLabel}</strong> (no subscription or recurring charges) in your personal library today:</p>
+        <h1 style="margin:0 0 14px;font-size:23px;line-height:1.3;color:#1f1916;">Your saved songs expire in a few hours</h1>
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.65;color:#3d3530;">Just a gentle note that your two personalised Memory Tune songs are only held in temporary storage for 24 hours and will expire soon.</p>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.65;color:#3d3530;">If you would still like to keep them, you can listen again and unlock both full-length tracks for a <strong>single one-off payment of ${priceLabel}</strong> (no subscription or recurring charges) in your personal library before they are removed:</p>
         <p style="margin:0 0 20px;">
             <a href="${myUrl}" style="display:inline-block;background-color:#c47c3e;color:#ffffff;font-weight:700;font-size:15px;text-decoration:none;padding:13px 26px;border-radius:28px;">Open My Songs</a>
         </p>
         <p style="margin:0;font-size:13px;line-height:1.6;color:#5c534d;">You can also visit <strong>memorytune.co.uk/my-songs</strong> and enter this email address to open your songs.</p>
-    `, "Your personalised Memory Tune songs expire tomorrow");
+    `, "Your personalised Memory Tune songs expire soon");
 }
 
 function buildDisputeSupportEmailHtml(session) {
@@ -2213,7 +2238,7 @@ function buildDisputeSupportEmailHtml(session) {
 async function sendLastDayReminders() {
     if (!RESEND_API_KEY || !RESEND_FROM_EMAIL) return;
     const now = Date.now();
-    const ONE_DAY_MS = 24 * 60 * 60 * 1000;
+    const FINAL_HOURS_MS = 4 * 60 * 60 * 1000;
     let sent = 0;
 
     for (const s of tempMusicSessions.values()) {
@@ -2229,7 +2254,11 @@ async function sendLastDayReminders() {
         if (!expiresAtMs || Number.isNaN(expiresAtMs)) continue;
 
         const remainingMs = expiresAtMs - now;
-        if (remainingMs <= 0 || remainingMs > ONE_DAY_MS) continue;
+        if (remainingMs <= 0 || remainingMs > FINAL_HOURS_MS) continue;
+        if (hasCustomerPaidRecently(email, now)) {
+            upsertTempMusicSession(s.sessionId, { lastDayReminderSentAt: "skipped_already_paid" });
+            continue;
+        }
 
         try {
             const html = buildLastDayReminderEmailHtml(s);
@@ -2237,9 +2266,10 @@ async function sendLastDayReminders() {
                 from: RESEND_FROM_EMAIL,
                 to: [email],
                 reply_to: getAlignedReplyTo(),
-                subject: "Your personalised Memory Tune songs expire tomorrow",
+                subject: "Your personalised Memory Tune songs expire soon",
                 html,
                 text: htmlToPlainText(html),
+                headers: { "X-Entity-Ref-ID": `expiring-${s.sessionId}` },
             };
 
             const resp = await fetch("https://api.resend.com/emails", {
@@ -3533,7 +3563,7 @@ function generateEmotionalCouponCode() {
 function markPaid(sessionId, payload = {}) {
     if (!sessionId) return;
     const paidAt = new Date().toISOString();
-    const tempSession = tempMusicSessions.get(sessionId) || {};
+    const tempSession = tempMusicSessions.get(sessionId) || orderReports.get(sessionId) || {};
     const existingPaidSession = paidMusicSessions.get(sessionId) || {};
     const alreadyRewarded = Boolean(tempSession.creditRewarded || existingPaidSession.creditRewarded);
     const customerEmail = normalizeEmailAddress(tempSession.customerEmail || existingPaidSession.customerEmail || "");
