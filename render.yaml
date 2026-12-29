@@ -35,9 +35,9 @@ services:
       - key: RESEND_REPLY_TO_EMAIL
         sync: false
       - key: INITIAL_PREVIEW_CREDITS
-        value: 3
+        value: 6
       - key: PURCHASE_REWARD_CREDITS
-        value: 2
+        value: 6
       - key: STRIPE_CURRENCY
         value: gbp
     disk:
