@@ -32,9 +32,7 @@ const GLOBAL_BASE_URL = process.env.BASE_URL || "https://memorytune.co.uk";
 const KIE_SUNO_MODEL = process.env.KIE_SUNO_MODEL || "V6";
 const KIE_SUNO_CALLBACK_URL = process.env.KIE_SUNO_CALLBACK_URL || "";
 const KIE_SUNO_NEGATIVE_TAGS = process.env.KIE_SUNO_NEGATIVE_TAGS || "";
-const PROMO_END = new Date("2027-01-01T00:00:00Z").getTime();
-const PROMO_PRICE_GBP = 2.99;
-const REGULAR_PRICE_GBP = 4.99;
+const FLAT_PRICE_GBP = 2.99;
 
 const STRIPE_SECRET_KEY = process.env.STRIPE_SECRET_KEY || "";
 const STRIPE_PUBLISHABLE_KEY = process.env.STRIPE_PUBLISHABLE_KEY || "";
@@ -51,7 +49,7 @@ const LEGACY_PAYPAL_PRICE_GBP = Number(process.env.PAYPAL_PRICE_GBP || 2.99);
 const LEGACY_PAYPAL_CURRENCY = process.env.PAYPAL_CURRENCY || "GBP";
 const LEGACY_PAYPAL_TITLE = process.env.PAYPAL_TITLE || "Memory Tune personalised song";
 const CHECKOUT_TITLE = process.env.CHECKOUT_TITLE || process.env.STRIPE_TITLE || LEGACY_PAYPAL_TITLE;
-const getCheckoutPriceGbp = () => (Date.now() < PROMO_END ? PROMO_PRICE_GBP : REGULAR_PRICE_GBP);
+const getCheckoutPriceGbp = () => FLAT_PRICE_GBP;
 const STRIPE_CURRENCY = String(process.env.STRIPE_CURRENCY || "gbp").toLowerCase();
 const PAYPAL_PRICE_GBP = LEGACY_PAYPAL_PRICE_GBP;
 const PAYPAL_CURRENCY = LEGACY_PAYPAL_CURRENCY;
@@ -232,22 +230,19 @@ app.get("/health", (req, res) => {
 
 app.get("/api/payment/config", (req, res) => {
     const currentAmount = getCheckoutPriceGbp();
-    const promoActive = Date.now() < PROMO_END;
     res.json({
         provider: "stripe",
         amount: currentAmount,
-        regular_amount: REGULAR_PRICE_GBP,
-        is_promo: promoActive,
-        promo_end: new Date(PROMO_END).toISOString(),
+        regular_amount: currentAmount,
+        is_promo: false,
         currency: STRIPE_CURRENCY,
         title: CHECKOUT_TITLE,
         stripe: {
             enabled: !!(STRIPE_PUBLISHABLE_KEY && STRIPE_SECRET_KEY && STRIPE_WEBHOOK_SECRET),
             publishable_key: STRIPE_PUBLISHABLE_KEY || null,
             amount: currentAmount,
-            regular_amount: REGULAR_PRICE_GBP,
-            is_promo: promoActive,
-            promo_end: new Date(PROMO_END).toISOString(),
+            regular_amount: currentAmount,
+            is_promo: false,
             currency: STRIPE_CURRENCY,
             title: CHECKOUT_TITLE,
         },

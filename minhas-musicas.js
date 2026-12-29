@@ -9,14 +9,13 @@ const CUSTOMER_LIBRARY_KEY_STORAGE = "ss_customer_library_key";
 const CUSTOMER_PHONE_STORAGE_KEY = "ss_customer_phone";
 const CURRENT_SESSION_KEY = "ss_current_music_session";
 const PREVIEW_SECONDS = 60;
-const PROMO_END_MS = Date.parse("2027-01-01T00:00:00Z");
 let stripeCheckoutEnabled = false;
-let currentCheckoutPriceGbp = Date.now() < PROMO_END_MS ? 2.99 : 4.99;
+let currentCheckoutPriceGbp = 2.99;
 
 function getDisplayPriceGbp() {
     const val = Number(currentCheckoutPriceGbp);
     if (Number.isFinite(val) && val > 0) return val;
-    return Date.now() < PROMO_END_MS ? 2.99 : 4.99;
+    return 2.99;
 }
 
 function escapeHtml(str) {

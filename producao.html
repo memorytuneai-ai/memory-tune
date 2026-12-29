@@ -236,14 +236,8 @@
 
             <!-- Unlock Offer Card -->
             <div class="master-checkout-box" id="unlockBox" hidden style="margin-top: 28px;">
-                <div id="prodPromoCountdown" style="margin: 0 auto 8px; display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; background: rgba(224, 159, 103, 0.14); border: 1px solid rgba(224, 159, 103, 0.35); color: #f5d4b3; font-size: 0.76rem; font-weight: 700;">
-                    <i class="fa-regular fa-clock" style="color:#e09f67;"></i>
-                    <span>Year-End Offer until 31 Dec &bull; Ends in <span id="prodCdText" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;">--d --h --m --s</span></span>
-                </div>
-                <div class="pricing-display-group" style="display:flex;align-items:baseline;justify-content:center;gap:10px;">
-                    <span id="prodOldPrice" style="color: #8c827a; text-decoration: line-through; text-decoration-color: #c85a32; text-decoration-thickness: 2px; font-size: 1.25rem; font-weight: 700;">£4.99</span>
-                    <span class="price-main js-dynamic-price" id="prodMainPrice" style="color: #e09f67;">£2.99</span>
-                    <span id="prodSaveBadge" style="background: rgba(224,159,103,0.18); color: #f3c89b; font-size: 0.72rem; font-weight: 800; padding: 2px 8px; border-radius: 999px;">-40%</span>
+                <div class="pricing-display-group">
+                    <span class="price-main" style="color: #e09f67;">£2.99</span>
                 </div>
                 <span class="price-subtext">Single one-off payment &bull; Immediate unlock of both full HD Master tracks &amp; Lyrics PDF</span>
 
@@ -265,49 +259,16 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261229-3k"></script>
+    <script src="funnel-state.js?v=20261229-clean"></script>
     <script>
         window.renderFunnelStepper(5);
         const state = window.loadFunnelState();
         const API_BASE = window.location.origin;
         const PREVIEW_LIMIT_SECONDS = 60; // 1-minute preview
-        const PROMO_END_MS = window.MT_PROMO_END_MS || Date.parse("2027-01-01T00:00:00Z");
 
         function getActivePriceGbp() {
-            return Date.now() < PROMO_END_MS ? 2.99 : 4.99;
+            return 2.99;
         }
-
-        (function initProductionPromoClock() {
-            const cdWrap = document.getElementById("prodPromoCountdown");
-            const cdText = document.getElementById("prodCdText");
-            const oldPrice = document.getElementById("prodOldPrice");
-            const saveBadge = document.getElementById("prodSaveBadge");
-            const btnLabel = document.getElementById("btnStripeCheckoutLabel");
-
-            function syncUi() {
-                const diff = PROMO_END_MS - Date.now();
-                const priceStr = `£${getActivePriceGbp().toFixed(2)}`;
-                document.querySelectorAll(".js-dynamic-price").forEach(el => { el.textContent = priceStr; });
-                if (btnLabel) btnLabel.innerHTML = `Unlock Full Songs (${priceStr} &bull; One-off)`;
-
-                if (diff <= 0) {
-                    if (cdWrap) cdWrap.hidden = true;
-                    if (oldPrice) oldPrice.hidden = true;
-                    if (saveBadge) saveBadge.hidden = true;
-                    return false;
-                }
-                const d = String(Math.floor(diff / 86400000)).padStart(2, "0");
-                const h = String(Math.floor((diff % 86400000) / 3600000)).padStart(2, "0");
-                const m = String(Math.floor((diff % 3600000) / 60000)).padStart(2, "0");
-                const s = String(Math.floor((diff % 60000) / 1000)).padStart(2, "0");
-                if (cdText) cdText.textContent = `${d}d : ${h}h : ${m}m : ${s}s`;
-                return true;
-            }
-
-            if (syncUi()) {
-                const t = setInterval(() => { if (!syncUi()) clearInterval(t); }, 1000);
-            }
-        })();
 
         const productionStatusText = document.getElementById("productionStatusLabel");
         const studioEq = document.getElementById("studioEq");
