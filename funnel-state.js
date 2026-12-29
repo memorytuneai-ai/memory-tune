@@ -132,11 +132,11 @@ window.MT_OCCASIONS = {
     "letraPronta": {
         label: "Ready Lyrics",
         title: "Paste your custom lyrics",
-        intro: "Paste your own poem or lyrics below. You have total creative freedom!",
+        intro: "Paste your own poem or lyrics below (up to 3,000 characters) and jump straight to choosing your style and voice.",
         ownLyrics: true,
         fields: [
             { id: "songTitle", label: "Song Title", type: "text", placeholder: "Example: Our Eternal Song" },
-            { id: "customLyrics", label: "Paste your complete lyrics here", type: "textarea", placeholder: "Paste your verses, chorus and lines here (no character limit)...", rows: 12, required: true }
+            { id: "customLyrics", label: "Paste your complete lyrics here", type: "textarea", placeholder: "Paste your verses, chorus and lines here (maximum 3,000 characters)...", rows: 12, required: true, maxChars: 3000 }
         ]
     }
 };

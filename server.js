@@ -2953,6 +2953,13 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
         if (!lyrics || typeof lyrics !== "string") {
             return res.status(400).json({ error: "Invalid lyrics for song generation." });
         }
+        const isReadyLyricsOccasion = String(occasion || "").trim().toLowerCase() === "ready lyrics";
+        if (isReadyLyricsOccasion && lyrics.trim().length > 3000) {
+            return res.status(400).json({
+                code: "LYRICS_CHAR_LIMIT_EXCEEDED",
+                error: "Character limit exceeded. Custom lyrics cannot exceed 3,000 characters — please go back and shorten your lyrics.",
+            });
+        }
 
         const normalizedPhone = normalizeWhatsAppNumber(customerPhone);
         const normalizedEmail = normalizeEmailAddress(customerEmail);

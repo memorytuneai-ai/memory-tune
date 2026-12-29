@@ -208,7 +208,7 @@
             </div>
 
             <div class="step-actions-footer">
-                <a href="/revisar-letra" class="btn-step-secondary" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></a>
+                <a href="/revisar-letra" class="btn-step-secondary" id="btnBackFromStyle" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></a>
                 <button type="button" class="btn-step-primary" id="btnGenerateMusic">
                     <span>Generate My Song</span>
                     <i class="fa-solid fa-music"></i>
@@ -217,7 +217,7 @@
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261228-q7b"></script>
+    <script src="funnel-state.js?v=20261229-3k"></script>
     <script>
         window.renderFunnelStepper(4);
         const state = window.loadFunnelState();
@@ -228,6 +228,10 @@
         const mySongsAckCheckbox = document.getElementById("mySongsAckCheckbox");
         const mySongsAckError = document.getElementById("mySongsAckError");
         const mySongsNoticeBox = document.getElementById("mySongsNoticeBox");
+        const btnBackFromStyle = document.getElementById("btnBackFromStyle");
+        if (btnBackFromStyle && window.MT_OCCASIONS[state.occasion]?.ownLyrics) {
+            btnBackFromStyle.href = "/questionario?ocasiao=letraPronta";
+        }
 
         if (state.fields?.clientName && clientNameInput) clientNameInput.value = state.fields.clientName;
 

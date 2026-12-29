@@ -74,16 +74,16 @@
 
                 <div class="step-actions-footer">
                     <a href="/ocasioes" class="btn-step-secondary" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></a>
-                    <button type="submit" class="btn-step-primary">
-                        <span>Create My Lyrics</span>
-                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                    <button type="submit" class="btn-step-primary" id="btnQuestionnaireSubmit">
+                        <span id="btnQuestionnaireSubmitLabel">Create My Lyrics</span>
+                        <i class="fa-solid fa-wand-magic-sparkles" id="btnQuestionnaireSubmitIcon"></i>
                     </button>
                 </div>
             </form>
         </div>
     </main>
 
-    <script src="funnel-state.js?v=20261228-q7b"></script>
+    <script src="funnel-state.js?v=20261229-3k"></script>
     <script>
         window.renderFunnelStepper(2);
         const state = window.loadFunnelState();
@@ -99,17 +99,35 @@
         document.getElementById("step1Title").textContent = occConfig.title;
         document.getElementById("step1Intro").textContent = occConfig.intro;
 
+        const submitBtn = document.getElementById("btnQuestionnaireSubmit");
+        const submitBtnLabel = document.getElementById("btnQuestionnaireSubmitLabel");
+        const submitBtnIcon = document.getElementById("btnQuestionnaireSubmitIcon");
+        if (occConfig.ownLyrics && submitBtnLabel && submitBtnIcon) {
+            submitBtnLabel.textContent = "Continue to Style & Voice";
+            submitBtnIcon.className = "fa-solid fa-arrow-right";
+        }
+
         const dynamicFields = document.getElementById("dynamicFields");
         let html = "";
         occConfig.fields.forEach((field) => {
-            const val = state.fields[field.id] || "";
             const isFull = true;
             const req = field.required ? "required" : "";
+            const hasLimit = Number(field.maxChars) > 0;
+            const counterHtml = hasLimit
+                ? `<div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:0.8rem;">
+                       <span style="color:#a89f96;">Maximum ${field.maxChars.toLocaleString("en-GB")} characters</span>
+                       <span id="${field.id}_counter" style="font-weight:700; color:#cfc6bc;">0 / ${field.maxChars.toLocaleString("en-GB")}</span>
+                   </div>
+                   <div id="${field.id}_limitWarning" hidden role="alert" style="margin-top:10px; padding:11px 14px; border-radius:11px; background:rgba(248, 113, 113, 0.12); border:1px solid rgba(248, 113, 113, 0.45); color:#fecaca; font-size:0.84rem; line-height:1.45; font-weight:600;">
+                       <i class="fa-solid fa-circle-exclamation" style="color:#f87171; margin-right:6px;"></i>
+                       <span id="${field.id}_limitWarningText">Character limit exceeded. Your lyrics cannot exceed 3,000 characters — please shorten your text to continue.</span>
+                   </div>`
+                : "";
             html += `
                 <div class="input-field-group ${isFull ? 'field-full-width' : ''}">
                     <label for="${field.id}">${field.label} ${field.required ? '<span style="color:#e09f67">*</span>' : ''}</label>
                     ${field.type === "textarea"
-                        ? `<textarea id="${field.id}" name="${field.id}" rows="${field.rows || 2}" placeholder="${field.placeholder || ''}" ${req}></textarea>`
+                        ? `<textarea id="${field.id}" name="${field.id}" rows="${field.rows || 2}" placeholder="${field.placeholder || ''}" ${req}></textarea>${counterHtml}`
                         : `<input type="${field.type || 'text'}" id="${field.id}" name="${field.id}" placeholder="${field.placeholder || ''}" ${req}>`
                     }
                 </div>
@@ -121,25 +139,66 @@
             if (el && state.fields[field.id]) el.value = state.fields[field.id];
         });
 
+        function validateCharacterLimits() {
+            let anyExceeded = false;
+            occConfig.fields.forEach((field) => {
+                const max = Number(field.maxChars) || 0;
+                if (!max) return;
+                const el = document.getElementById(field.id);
+                const counterEl = document.getElementById(`${field.id}_counter`);
+                const warnEl = document.getElementById(`${field.id}_limitWarning`);
+                const warnTextEl = document.getElementById(`${field.id}_limitWarningText`);
+                if (!el) return;
+
+                const len = el.value.length;
+                const overBy = len - max;
+                const exceeded = overBy > 0;
+                if (exceeded) anyExceeded = true;
+
+                if (counterEl) {
+                    counterEl.textContent = `${len.toLocaleString("en-GB")} / ${max.toLocaleString("en-GB")}`;
+                    counterEl.style.color = exceeded ? "#f87171" : (len > max * 0.9 ? "#f3c89b" : "#cfc6bc");
+                }
+                if (warnEl) {
+                    warnEl.hidden = !exceeded;
+                }
+                if (warnTextEl && exceeded) {
+                    warnTextEl.textContent = `Character limit exceeded (${len.toLocaleString("en-GB")} / ${max.toLocaleString("en-GB")} characters — ${overBy.toLocaleString("en-GB")} over the limit). Please shorten your lyrics to 3,000 characters or fewer to continue.`;
+                }
+                el.style.borderColor = exceeded ? "#f87171" : "";
+            });
+
+            if (submitBtn) {
+                submitBtn.disabled = anyExceeded;
+                submitBtn.style.opacity = anyExceeded ? "0.45" : "";
+                submitBtn.style.cursor = anyExceeded ? "not-allowed" : "";
+            }
+            return !anyExceeded;
+        }
+
+        validateCharacterLimits();
+
         dynamicFields.querySelectorAll("input, textarea").forEach((el) => {
             el.addEventListener("input", () => {
                 state.fields[el.name] = el.value;
                 window.saveFunnelState(state);
+                validateCharacterLimits();
             });
         });
 
         document.getElementById("questionnaireForm").addEventListener("submit", (e) => {
             e.preventDefault();
+            if (!validateCharacterLimits()) return;
             window.saveFunnelState(state);
             if (occConfig.ownLyrics) {
-                const raw = state.fields.customLyrics || "";
-                const paragraphs = raw.split(/\n\s*\n/).filter(p => p.trim());
+                const raw = (state.fields.customLyrics || "").trim();
                 state.lyricsBlocks = {
-                    verse1: paragraphs[0] || raw.slice(0, 150),
-                    chorus: paragraphs[1] || "",
-                    verse2: paragraphs[2] || "",
-                    bridge: paragraphs[3] || "",
-                    final: paragraphs[4] || ""
+                    fullText: raw,
+                    verse1: raw,
+                    chorus: "",
+                    verse2: "",
+                    bridge: "",
+                    final: ""
                 };
                 window.saveFunnelState(state);
                 window.location.href = "/estilo-e-voz";
