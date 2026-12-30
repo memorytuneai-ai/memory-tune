@@ -54,9 +54,10 @@ const STRIPE_CURRENCY = String(process.env.STRIPE_CURRENCY || "gbp").toLowerCase
 const PAYPAL_PRICE_GBP = LEGACY_PAYPAL_PRICE_GBP;
 const PAYPAL_CURRENCY = LEGACY_PAYPAL_CURRENCY;
 const PAYPAL_TITLE = LEGACY_PAYPAL_TITLE;
+const OFFICIAL_SUPPORT_EMAIL = "info@memorytune.co.uk";
 const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
-const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL || "";
-const RESEND_REPLY_TO_EMAIL = process.env.RESEND_REPLY_TO_EMAIL || "";
+const RESEND_FROM_EMAIL = process.env.RESEND_FROM_EMAIL || `Memory Tune <${OFFICIAL_SUPPORT_EMAIL}>`;
+const RESEND_REPLY_TO_EMAIL = OFFICIAL_SUPPORT_EMAIL;
 const GOOGLE_SHEETS_WEBHOOK_URL = process.env.GOOGLE_SHEETS_WEBHOOK_URL || "";
 const GOOGLE_SHEETS_WEBHOOK_SECRET = process.env.GOOGLE_SHEETS_WEBHOOK_SECRET || "";
 const DATA_DIR = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : __dirname;
@@ -2017,15 +2018,7 @@ function extractEmailFromHeader(raw) {
 }
 
 function getAlignedReplyTo() {
-    const fromAddr = extractEmailFromHeader(RESEND_FROM_EMAIL);
-    const replyAddr = extractEmailFromHeader(RESEND_REPLY_TO_EMAIL);
-    if (!fromAddr) return replyAddr || undefined;
-    const fromDomain = fromAddr.split("@")[1] || "";
-    const replyDomain = replyAddr.split("@")[1] || "";
-    if (replyAddr && replyDomain && replyDomain === fromDomain) {
-        return replyAddr;
-    }
-    return fromAddr;
+    return OFFICIAL_SUPPORT_EMAIL;
 }
 
 async function sendVideoReadyEmail(session, baseUrl) {
@@ -2497,7 +2490,7 @@ app.post("/api/support/contact", aiRateLimit, async (req, res) => {
             return res.status(400).json({ error: "Please tell us a few details (such as the name in your song) so we can find it." });
         }
 
-        const supportTo = normalizeEmailAddress(process.env.SUPPORT_EMAIL || RESEND_REPLY_TO_EMAIL || "info@memorytune.co.uk");
+        const supportTo = OFFICIAL_SUPPORT_EMAIL;
         const html = `
             <div style="font-family:Arial,Helvetica,sans-serif;background:#f7f5f0;color:#1f1916;padding:24px;">
                 <div style="max-width:600px;margin:0 auto;background:#ffffff;border:1px solid #e5dec9;border-radius:16px;padding:28px;">

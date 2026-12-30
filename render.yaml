@@ -31,9 +31,9 @@ services:
       - key: RESEND_API_KEY
         sync: false
       - key: RESEND_FROM_EMAIL
-        sync: false
+        value: Memory Tune <info@memorytune.co.uk>
       - key: RESEND_REPLY_TO_EMAIL
-        sync: false
+        value: info@memorytune.co.uk
       - key: INITIAL_PREVIEW_CREDITS
         value: 6
       - key: PURCHASE_REWARD_CREDITS
