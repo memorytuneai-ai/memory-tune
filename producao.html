@@ -265,12 +265,6 @@
                     <span style="white-space: nowrap;">One-off payment &bull; No subscription</span>
                 </div>
 
-                <button type="button" class="btn-checkout-stripe" id="btnStripeCheckout" disabled style="border-radius: 14px; padding: 14px 14px; font-size: 0.9rem; gap: 8px; white-space: nowrap;">
-                    <i class="fa-solid fa-lock" style="flex-shrink: 0;"></i>
-                    <span id="btnStripeCheckoutLabel" style="white-space: nowrap;">Unlock Full Songs &bull; £2.99</span>
-                    <i class="fa-solid fa-arrow-right" style="flex-shrink: 0;"></i>
-                </button>
-
                 <!-- Instant 1-Tap Payment Badges Row -->
                 <div style="margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.07);">
                     <div style="color: #cfc6bc; font-size: 0.74rem; font-weight: 600; margin-bottom: 8px;">
@@ -456,7 +450,6 @@
             if (topQuickUnlockBox) topQuickUnlockBox.hidden = false;
             document.getElementById("unlockBox").hidden = false;
             if (waitingLyricsCard) waitingLyricsCard.hidden = true;
-            btnStripeCheckout.disabled = false;
             if (btnTopStripeCheckout) btnTopStripeCheckout.disabled = false;
         }
 
@@ -514,8 +507,6 @@
         async function startStripeCheckoutFlow() {
             const activePrice = getActivePriceGbp();
             const loadingHtml = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing secure checkout...';
-            btnStripeCheckout.disabled = true;
-            btnStripeCheckout.innerHTML = loadingHtml;
             if (btnTopStripeCheckout) {
                 btnTopStripeCheckout.disabled = true;
                 btnTopStripeCheckout.innerHTML = loadingHtml;
@@ -551,8 +542,6 @@
                 const priceStr = `£${getActivePriceGbp().toFixed(2)}`;
                 const restoreHtml = `<i class="fa-solid fa-lock" style="flex-shrink:0;"></i> <span style="white-space:nowrap;">Unlock Full Songs &bull; ${priceStr}</span> <i class="fa-solid fa-arrow-right" style="flex-shrink:0;"></i>`;
                 alert(err.message);
-                btnStripeCheckout.disabled = false;
-                btnStripeCheckout.innerHTML = restoreHtml;
                 if (btnTopStripeCheckout) {
                     btnTopStripeCheckout.disabled = false;
                     btnTopStripeCheckout.innerHTML = restoreHtml;
@@ -560,7 +549,6 @@
             }
         }
 
-        btnStripeCheckout.addEventListener("click", startStripeCheckoutFlow);
         btnTopStripeCheckout?.addEventListener("click", startStripeCheckoutFlow);
 
         document.addEventListener("contextmenu", (e) => {
