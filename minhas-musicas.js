@@ -798,7 +798,7 @@ function renderLibraryItem(item) {
     const priceStr = `£${getDisplayPriceGbp().toFixed(2)}`;
     const paymentButton = item.paid
         ? ""
-        : `${stripeCheckoutEnabled ? `<button type="button" class="btn btn-primary" data-action="primary">Complete payment (${priceStr} &bull; One-off)</button>` : ""}`;
+        : `${stripeCheckoutEnabled ? `<button type="button" class="btn btn-primary" data-action="primary" style="white-space:nowrap;font-size:0.9rem;padding:13px 18px;">Complete payment &bull; ${priceStr}</button>` : ""}`;
     const getVideoButton = (version, videoUrl, videoTaskId) => {
         if (videoUrl) {
             return `<button type="button" class="btn btn-outline btn-video is-ready" data-action="download-video-${version}" data-url="${videoUrl}">Download Video ${version}</button>`;
@@ -817,12 +817,12 @@ function renderLibraryItem(item) {
         ? new Date(gs.sentAt).toLocaleString("en-GB", { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })
         : "";
     const giftBannerHtml = gs
-        ? `<div class="gift-scheduled-banner" style="margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);color:#bbf7d0;font-size:0.88rem;line-height:1.45;">
+        ? `<div class="gift-scheduled-banner" style="margin-top:14px;padding:12px 16px;border-radius:12px;background:#edf9f0;border:1px solid #86efac;color:#14532d;font-size:0.88rem;line-height:1.45;">
                 ${gs.sentAt
-                    ? `<strong>✓ Gift email sent</strong> to <strong>${escapeHtml(gs.recipientEmail || "")}</strong> (${escapeHtml(gsSentFormatted)}). Ask them to check Junk/Spam if needed, or click &ldquo;🎁 Send / schedule gift&rdquo; to resend.`
+                    ? `<strong>✓ Gift email sent</strong> to <strong>${escapeHtml(gs.recipientEmail || "")}</strong> (${escapeHtml(gsSentFormatted)}). Ask them to check Junk/Spam if needed, or click &ldquo;🎁 Send / edit gift email&rdquo; to resend.`
                     : `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(gsFormatted)}</strong> → ${escapeHtml(gs.recipientEmail || "")}. You're all set — or open below if you want to send it right now!`}
            </div>`
-        : `<div class="gift-scheduled-banner" hidden style="margin-top:14px;padding:12px 16px;border-radius:12px;background:rgba(34,197,94,0.12);border:1px solid rgba(34,197,94,0.45);color:#bbf7d0;font-size:0.88rem;line-height:1.45;"></div>`;
+        : `<div class="gift-scheduled-banner" hidden style="margin-top:14px;padding:12px 16px;border-radius:12px;background:#edf9f0;border:1px solid #86efac;color:#14532d;font-size:0.88rem;line-height:1.45;"></div>`;
 
     const paidDownloadButtons = item.paid
         ? `
@@ -838,45 +838,45 @@ function renderLibraryItem(item) {
     const giftSchedulePanel = item.paid
         ? `
             ${giftBannerHtml}
-            <div class="gift-schedule-panel" hidden style="margin-top:16px;padding:18px;border-radius:14px;background:rgba(255,255,255,0.03);border:1px solid rgba(212,175,55,0.35);">
+            <div class="gift-schedule-panel" hidden style="margin-top:16px;padding:18px;border-radius:14px;background:#fcf8f2;border:1px solid #dfc5a6;color:#2c211b;">
                 <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
-                    <strong style="color:#ffd54d;font-size:0.95rem;">🎁 Send or schedule gift email</strong>
-                    <span style="font-size:0.75rem;color:rgba(245,234,209,0.65);">Send immediately or schedule up to 13 days ahead</span>
+                    <strong style="color:#8a4f21;font-size:0.95rem;">🎁 Send or schedule gift email</strong>
+                    <span style="font-size:0.75rem;color:#6e5b4e;font-weight:600;">Send immediately or schedule up to 13 days ahead</span>
                 </div>
                 <form class="gift-schedule-form" autocomplete="off" style="display:grid;gap:10px;">
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
                         <label style="display:grid;gap:4px;">
-                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">Who is receiving this gift? (Their name)</span>
+                            <span style="font-size:0.76rem;color:#3d2f27;font-weight:700;">Who is receiving this gift? (Their name)</span>
                             <input type="text" name="recipient_name" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="e.g. Sarah" value="${escapeHtml(gs?.recipientName || "")}" required
-                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d7c4af;background:#ffffff;color:#1f1916;font-size:0.88rem;box-sizing:border-box;">
                         </label>
                         <label style="display:grid;gap:4px;">
-                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">Recipient's email address (Their email, not yours)</span>
+                            <span style="font-size:0.76rem;color:#3d2f27;font-weight:700;">Recipient's email address (Their email, not yours)</span>
                             <input type="email" name="recipient_email" autocomplete="off" data-lpignore="true" data-form-type="other" placeholder="e.g. sarah@example.co.uk" value="${escapeHtml(gs?.recipientEmail || "")}" required
-                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d7c4af;background:#ffffff;color:#1f1916;font-size:0.88rem;box-sizing:border-box;">
                         </label>
                     </div>
-                    <div class="gift-self-email-warning" hidden style="padding:9px 12px;border-radius:10px;background:rgba(251,191,36,0.14);border:1px solid rgba(251,191,36,0.45);color:#fde68a;font-size:0.8rem;line-height:1.45;">
+                    <div class="gift-self-email-warning" hidden style="padding:10px 12px;border-radius:10px;background:#fef3c7;border:1px solid #f59e0b;color:#78350f;font-size:0.81rem;line-height:1.45;">
                         ⚠️ <strong>Heads up:</strong> this matches <strong>your own order email address</strong>. Make sure to enter the <strong>gift recipient's email</strong> above (unless you are sending a test copy to yourself).
                     </div>
                     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
                         <label style="display:grid;gap:4px;">
-                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">From (Your name)</span>
+                            <span style="font-size:0.76rem;color:#3d2f27;font-weight:700;">From (Your name)</span>
                             <input type="text" name="sender_name" autocomplete="off" placeholder="Your name" value="${escapeHtml(gs?.senderName || item.client_name || "")}"
-                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d7c4af;background:#ffffff;color:#1f1916;font-size:0.88rem;box-sizing:border-box;">
                         </label>
                         <label style="display:grid;gap:4px;">
-                            <span style="font-size:0.74rem;color:rgba(245,234,209,0.75);font-weight:600;">Delivery date &amp; time (optional if sending now)</span>
+                            <span style="font-size:0.76rem;color:#3d2f27;font-weight:700;">Delivery date &amp; time (optional if sending now)</span>
                             <input type="datetime-local" name="send_at"
-                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;box-sizing:border-box;">
+                                style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d7c4af;background:#ffffff;color:#1f1916;font-size:0.88rem;box-sizing:border-box;">
                         </label>
                     </div>
                     <textarea name="message" rows="2" maxlength="600" placeholder="Add a personal message (optional, e.g. Happy Anniversary!)"
-                        style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);background:rgba(0,0,0,0.35);color:#fff;font-size:0.88rem;resize:vertical;box-sizing:border-box;">${escapeHtml(gs?.message || "")}</textarea>
+                        style="width:100%;padding:10px 12px;border-radius:10px;border:1px solid #d7c4af;background:#ffffff;color:#1f1916;font-size:0.88rem;resize:vertical;box-sizing:border-box;">${escapeHtml(gs?.message || "")}</textarea>
                     <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
                         <button type="button" class="btn btn-primary" data-gift-mode="now" style="padding:10px 18px;font-size:0.86rem;">⚡ Send gift right now</button>
                         <button type="submit" class="btn btn-outline" data-gift-mode="schedule" style="padding:10px 18px;font-size:0.86rem;">🕒 Schedule for chosen date/time</button>
-                        <span class="gift-schedule-status" style="font-size:0.84rem;color:#eadfbf;"></span>
+                        <span class="gift-schedule-status" style="font-size:0.84rem;font-weight:600;color:#5a4638;"></span>
                     </div>
                 </form>
             </div>
@@ -894,13 +894,13 @@ function renderLibraryItem(item) {
     const trackLabel2 = item.paid ? "Full Song • Version 2" : "Version 2 • 1-min preview";
     const unpaidPreviewBanner = item.paid
         ? ""
-        : `<div style="margin: 12px 0 4px; padding: 10px 14px; border-radius: 10px; background: rgba(196, 124, 62, 0.12); border: 1px solid rgba(212, 175, 55, 0.32); color: #f5ead1; font-size: 0.84rem; line-height: 1.45;">
-                🎧 <strong>1-minute preview:</strong> unlock both full ~3-minute HD songs below for a <strong>single one-off payment of ${priceStr}</strong> (no subscription or recurring charges).
+        : `<div style="margin: 12px 0 6px; padding: 11px 14px; border-radius: 12px; background: #fbf2e6; border: 1px solid #dfbe99; color: #3b2a1e; font-size: 0.84rem; line-height: 1.5;">
+                🎧 <strong style="color:#8a4f21;">1-minute preview:</strong> unlock both full ~3-minute HD songs below for a <strong style="color:#1f1916;">single one-off payment of ${priceStr}</strong> (no subscription or recurring charges).
            </div>`;
     const previewEndedHtml = item.paid
         ? ""
-        : `<div class="preview-ended-notice" hidden style="margin-top:8px; padding:7px 10px; border-radius:8px; background:rgba(212,175,55,0.14); color:#ffd54d; font-size:0.78rem; line-height:1.35;">
-                🔒 1-minute preview ended — unlock below to hear the full song!
+        : `<div class="preview-ended-notice" hidden style="margin-top:8px; padding:8px 11px; border-radius:9px; background:#fef3c7; border:1px solid #f59e0b; color:#78350f; font-weight:600; font-size:0.79rem; line-height:1.4;">
+                🔒 1-minute preview ended — tap Complete payment below to hear the full song!
            </div>`;
 
     const audioControlsAttrs = item.paid ? "" : 'controlsList="nodownload noplaybackrate" disablePictureInPicture';
@@ -985,7 +985,7 @@ function bindLibraryActions() {
             const rawSendAt = String(fd.get("send_at") || "").trim();
 
             if (!recipientName || !recipientEmail || !recipientEmail.includes("@")) {
-                giftStatus.style.color = "#f87171";
+                giftStatus.style.color = "#b91c1c";
                 giftStatus.textContent = "Please enter the recipient's name and valid email address.";
                 return;
             }
@@ -1004,14 +1004,14 @@ function bindLibraryActions() {
 
             let sendAtDate = rawSendAt ? new Date(rawSendAt) : null;
             if (!sendNow && (!sendAtDate || Number.isNaN(sendAtDate.getTime()))) {
-                giftStatus.style.color = "#f87171";
+                giftStatus.style.color = "#b91c1c";
                 giftStatus.textContent = "Please pick a date and time (or click 'Send gift right now').";
                 return;
             }
 
             if (nowBtn) nowBtn.disabled = true;
             if (schedBtn) schedBtn.disabled = true;
-            giftStatus.style.color = "#eadfbf";
+            giftStatus.style.color = "#5a4638";
             giftStatus.textContent = sendNow ? "Sending gift email right now..." : "Scheduling...";
 
             try {
@@ -1037,7 +1037,7 @@ function bindLibraryActions() {
                         banner.innerHTML = `<strong>✓ Gift email sent right now</strong> to <strong>${escapeHtml(recipientEmail)}</strong>! Ask them to check their Junk/Spam folder just in case.`;
                         banner.hidden = false;
                     }
-                    giftStatus.style.color = "#4ade80";
+                    giftStatus.style.color = "#15803d";
                     giftStatus.textContent = `✓ Sent to ${recipientEmail}!`;
                 } else {
                     const formatted = sendAtDate.toLocaleString("en-GB", {
@@ -1051,13 +1051,13 @@ function bindLibraryActions() {
                         banner.innerHTML = `<strong>✓ Gift email scheduled</strong> for <strong>${escapeHtml(formatted)}</strong> → ${escapeHtml(recipientEmail)}. You're all set!`;
                         banner.hidden = false;
                     }
-                    giftStatus.style.color = "#4ade80";
+                    giftStatus.style.color = "#15803d";
                     giftStatus.textContent = `✓ Scheduled for ${formatted}.`;
                 }
                 if (giftPanel) giftPanel.hidden = true;
                 if (toggleGiftBtn) toggleGiftBtn.textContent = "🎁 Send / edit gift email";
             } catch (err) {
-                giftStatus.style.color = "#f87171";
+                giftStatus.style.color = "#b91c1c";
                 giftStatus.textContent = err.message || "Something went wrong.";
             } finally {
                 if (nowBtn) nowBtn.disabled = false;
