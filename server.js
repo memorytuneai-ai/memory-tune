@@ -257,6 +257,7 @@ const DOWNLOAD_PROXY_ALLOWED_DOMAINS = [
     "storage.googleapis.com",
     "cdn.kie.ai",
     "files.kie.ai",
+    "audiostream.kie.ai",
     "aiquickdraw.com",
     "tempfile.aiquickdraw.com",
     "api.box",
@@ -928,8 +929,11 @@ function upsertOrderReport(sessionId, payload = {}, options = {}) {
         amountBrl: getOrderAmountBrl(existing, payload),
         paymentId: payload.paymentId ?? existing.paymentId ?? null,
         paymentStatus: payload.status ?? payload.paymentStatus ?? existing.paymentStatus ?? (isPaid ? "approved" : "pending"),
-        downloadUrl1: payload.downloadUrl1 ?? existing.downloadUrl1 ?? "",
-        downloadUrl2: payload.downloadUrl2 ?? existing.downloadUrl2 ?? "",
+        sunoTaskId: payload.sunoTaskId ?? existing.sunoTaskId ?? "",
+        conversionId1: payload.conversionId1 ?? existing.conversionId1 ?? "",
+        conversionId2: payload.conversionId2 ?? existing.conversionId2 ?? "",
+        downloadUrl1: payload.downloadUrl1 || existing.downloadUrl1 || "",
+        downloadUrl2: payload.downloadUrl2 || existing.downloadUrl2 || "",
         createdAt: resolvedCreatedAt,
         updatedAt: resolvedUpdatedAt,
         paidAt: payload.paidAt ?? existing.paidAt ?? null,
@@ -970,6 +974,9 @@ function upsertOrderReportFromSession(session = {}, options = {}) {
         paymentId: session.paymentId || null,
         paymentStatus: session.status || null,
         status: session.status || null,
+        sunoTaskId: session.sunoTaskId || "",
+        conversionId1: session.conversionId1 || "",
+        conversionId2: session.conversionId2 || "",
         downloadUrl1: session.downloadUrl1 || "",
         downloadUrl2: session.downloadUrl2 || "",
         createdAt: session.createdAt,
@@ -1869,10 +1876,60 @@ function buildSunoTitle({ occasion, style }) {
     return ("Memory Tune " + base).slice(0, 80);
 }
 
+function safeParseJsonObject(raw) {
+    if (!raw) return null;
+    if (typeof raw === "object") return raw;
+    if (typeof raw !== "string") return null;
+    try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed === "string" ? JSON.parse(parsed) : parsed;
+    } catch {
+        return null;
+    }
+}
+
 function extractSunoTracks(payload) {
-    const candidates = [payload?.response?.sunoData, payload?.data?.response?.sunoData, payload?.sunoData, payload?.data?.sunoData, payload?.response?.data, payload?.data?.data];
-    const tracks = candidates.find((value) => Array.isArray(value));
-    return Array.isArray(tracks) ? tracks : [];
+    if (!payload || typeof payload !== "object") return [];
+    const parsedResult = safeParseJsonObject(payload.resultJson) || safeParseJsonObject(payload?.data?.resultJson);
+    const candidates = [
+        payload?.response?.sunoData,
+        payload?.data?.response?.sunoData,
+        payload?.response?.resultObject?.lyricsData,
+        payload?.response?.resultObject?.sunoData,
+        payload?.response?.resultObject?.musicData,
+        payload?.response?.resultObject?.tracks,
+        payload?.data?.response?.resultObject?.lyricsData,
+        payload?.data?.response?.resultObject?.sunoData,
+        payload?.resultObject?.lyricsData,
+        payload?.resultObject?.sunoData,
+        payload?.lyricsData,
+        payload?.sunoData,
+        payload?.data?.sunoData,
+        payload?.data?.lyricsData,
+        parsedResult?.resultObject?.lyricsData,
+        parsedResult?.resultObject?.sunoData,
+        parsedResult?.resultObject?.musicData,
+        parsedResult?.resultObject?.tracks,
+        parsedResult?.sunoData,
+        parsedResult?.lyricsData,
+        payload?.response?.data,
+        payload?.data?.data,
+    ];
+    const objectTracks = candidates.find((value) => Array.isArray(value) && value.length > 0);
+    if (Array.isArray(objectTracks)) return objectTracks;
+
+    const urlArrays = [
+        parsedResult?.resultUrls,
+        parsedResult?.resultObject?.resultUrls,
+        payload?.response?.resultUrls,
+        payload?.response?.resultObject?.resultUrls,
+        payload?.resultUrls,
+    ];
+    const rawUrls = urlArrays.find((value) => Array.isArray(value) && value.length > 0);
+    if (Array.isArray(rawUrls)) {
+        return rawUrls.map((item, idx) => (typeof item === "string" ? { id: `track_${idx + 1}`, audio_url: item } : item));
+    }
+    return [];
 }
 
 function resolveSunoAudioUrl(taskPayload, variantId) {
@@ -1880,13 +1937,31 @@ function resolveSunoAudioUrl(taskPayload, variantId) {
     const tracks = extractSunoTracks(taskPayload);
     if (!tracks.length) return "";
     const track = tracks[index] || tracks[0] || {};
-    return cleanAudioUrl(track.audioUrl || track.audio_url || track.sourceAudioUrl || track.source_audio_url || "");
+    if (typeof track === "string") return cleanAudioUrl(track);
+    return cleanAudioUrl(
+        track.audioUrl ||
+        track.audio_url ||
+        track.sourceAudioUrl ||
+        track.source_audio_url ||
+        track.streamAudioUrl ||
+        track.stream_audio_url ||
+        track.url ||
+        ""
+    );
 }
 
 function normalizeSunoStatus(payload) {
-    const rawStatus = String(payload?.status || payload?.data?.status || payload?.response?.status || "").toUpperCase();
-    if (["SUCCESS", "COMPLETED", "DONE"].includes(rawStatus)) return "COMPLETED";
-    if (["FAILED", "ERROR"].includes(rawStatus)) return "FAILED";
+    const rawStatus = String(
+        payload?.status ||
+        payload?.state ||
+        payload?.data?.status ||
+        payload?.data?.state ||
+        payload?.response?.status ||
+        payload?.response?.state ||
+        ""
+    ).toUpperCase();
+    if (["SUCCESS", "SUCCESSFUL", "COMPLETED", "DONE"].includes(rawStatus)) return "COMPLETED";
+    if (["FAILED", "FAIL", "ERROR"].includes(rawStatus)) return "FAILED";
     return rawStatus || "PROCESSING";
 }
 
@@ -2291,9 +2366,18 @@ setInterval(() => sendLastDayReminders().catch((err) => console.error("[last-day
 
 async function tryRecoverSunoTracksForSession(session) {
     if (!session || (session.downloadUrl1 && session.downloadUrl2)) return session;
-    if (!KIE_SUNO_API_KEY || session.kieAutoRecovered) return session;
+    if (!KIE_SUNO_API_KEY) return session;
+    const nowMs = Date.now();
+    if (session.kieRecoveryAttemptedAt && nowMs - Number(session.kieRecoveryAttemptedAt) < 15 * 1000) {
+        return session;
+    }
 
-    const rawTaskId = session.sunoTaskId || (session.conversionId1 ? parseSunoVariantId(session.conversionId1).taskId : "");
+    const repFallback = session.sessionId ? orderReports.get(session.sessionId) : null;
+    const rawTaskId =
+        session.sunoTaskId ||
+        repFallback?.sunoTaskId ||
+        (session.conversionId1 ? parseSunoVariantId(session.conversionId1).taskId : "") ||
+        (repFallback?.conversionId1 ? parseSunoVariantId(repFallback.conversionId1).taskId : "");
     if (!rawTaskId) return session;
 
     try {
@@ -2308,19 +2392,59 @@ async function tryRecoverSunoTracksForSession(session) {
         const u2 = resolveSunoAudioUrl(taskPayload, c2) || "";
 
         if (u1 && u2) {
-            return upsertTempMusicSession(session.sessionId, {
+            const patch = {
+                sunoTaskId: rawTaskId,
                 downloadUrl1: u1,
                 downloadUrl2: u2,
                 conversionId1: c1,
                 conversionId2: c2,
                 kieAutoRecovered: true,
-            });
+                kieRecoveryAttemptedAt: nowMs,
+            };
+            let updated = session;
+            if (tempMusicSessions.has(session.sessionId) || !session.paid) {
+                updated = upsertTempMusicSession(session.sessionId, patch, { preserveTimestamps: true }) || updated;
+            }
+            if (paidMusicSessions.has(session.sessionId) || session.paid) {
+                updated = upsertPaidMusicSession(session.sessionId, patch) || updated;
+            }
+            upsertOrderReport(session.sessionId, patch, { preserveTimestamps: true, skipSync: true });
+            return updated;
         }
-        upsertTempMusicSession(session.sessionId, { kieAutoRecovered: true });
+        if (tempMusicSessions.has(session.sessionId)) {
+            upsertTempMusicSession(session.sessionId, { kieRecoveryAttemptedAt: nowMs }, { preserveTimestamps: true });
+        }
     } catch (err) {
-        console.warn(`[quick-reminder] Kie recovery error for ${session.sessionId}:`, err.message);
+        console.warn(`[kie-recovery] error for ${session.sessionId}:`, err.message);
     }
-    return tempMusicSessions.get(session.sessionId) || session;
+    return getPaidMusicSession(session.sessionId) || tempMusicSessions.get(session.sessionId) || session;
+}
+
+async function recoverRecentMissingAudioOrders(limit = 8) {
+    if (!KIE_SUNO_API_KEY) return 0;
+    const candidates = [];
+    for (const s of tempMusicSessions.values()) {
+        if (s?.sessionId && (!s.downloadUrl1 || !s.downloadUrl2) && (s.sunoTaskId || s.conversionId1)) {
+            candidates.push(s);
+        }
+    }
+    for (const ps of paidMusicSessions.values()) {
+        if (ps?.sessionId && (!ps.downloadUrl1 || !ps.downloadUrl2) && (ps.sunoTaskId || ps.conversionId1)) {
+            if (!candidates.some((c) => c.sessionId === ps.sessionId)) candidates.push(ps);
+        }
+    }
+    for (const rep of orderReports.values()) {
+        if (rep?.sessionId && (!rep.downloadUrl1 || !rep.downloadUrl2) && (rep.sunoTaskId || rep.conversionId1)) {
+            if (!candidates.some((c) => c.sessionId === rep.sessionId)) candidates.push(rep);
+        }
+    }
+    candidates.sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime());
+    let recovered = 0;
+    for (const item of candidates.slice(0, limit)) {
+        const after = await tryRecoverSunoTracksForSession(item);
+        if (after?.downloadUrl1 && after?.downloadUrl2) recovered++;
+    }
+    return recovered;
 }
 
 function hasCustomerPaidRecently(emailNorm, nowMs) {
@@ -3277,26 +3401,52 @@ app.post("/api/kie/suno/callback", (req, res) => {
     try {
         const body = req.body || {};
         const dataObj = body.data || body;
-        const incomingTaskId = String(dataObj.task_id || dataObj.taskId || body.taskId || "").trim();
-        const tracks = extractSunoTracks(dataObj);
-        if (incomingTaskId && tracks.length >= 2) {
-            const u1 = tracks[0]?.audio_url || tracks[0]?.stream_audio_url || "";
-            const u2 = tracks[1]?.audio_url || tracks[1]?.stream_audio_url || "";
-            if (u1 && u2) {
-                for (const s of tempMusicSessions.values()) {
-                    if (s?.sunoTaskId === incomingTaskId && (!s.downloadUrl1 || !s.downloadUrl2)) {
-                        const patch = {
-                            downloadUrl1: u1,
-                            downloadUrl2: u2,
-                            conversionId1: s.conversionId1 || buildSunoVariantId(incomingTaskId, 0),
-                            conversionId2: s.conversionId2 || buildSunoVariantId(incomingTaskId, 1),
-                        };
-                        upsertTempMusicSession(s.sessionId, patch);
-                        if (getPaidMusicSession(s.sessionId)?.paid) {
-                            upsertPaidMusicSession(s.sessionId, patch);
-                        }
+        const parsedResult = safeParseJsonObject(dataObj.resultJson) || safeParseJsonObject(body.resultJson);
+        const incomingTaskId = String(
+            dataObj.task_id ||
+            dataObj.taskId ||
+            body.taskId ||
+            dataObj?.response?.resultObject?.taskId ||
+            parsedResult?.resultObject?.taskId ||
+            ""
+        ).trim();
+        const c1 = incomingTaskId ? buildSunoVariantId(incomingTaskId, 0) : "";
+        const c2 = incomingTaskId ? buildSunoVariantId(incomingTaskId, 1) : "";
+        const u1 = incomingTaskId ? resolveSunoAudioUrl(dataObj, c1) || resolveSunoAudioUrl(body, c1) : "";
+        const u2 = incomingTaskId ? resolveSunoAudioUrl(dataObj, c2) || resolveSunoAudioUrl(body, c2) : "";
+        if (incomingTaskId && u1 && u2) {
+            let matchedSessionId = "";
+            for (const s of tempMusicSessions.values()) {
+                const sTask = s?.sunoTaskId || (s?.conversionId1 ? parseSunoVariantId(s.conversionId1).taskId : "");
+                if (sTask === incomingTaskId) {
+                    matchedSessionId = s.sessionId;
+                    break;
+                }
+            }
+            if (!matchedSessionId) {
+                for (const ps of paidMusicSessions.values()) {
+                    const pTask = ps?.sunoTaskId || (ps?.conversionId1 ? parseSunoVariantId(ps.conversionId1).taskId : "");
+                    if (pTask === incomingTaskId) {
+                        matchedSessionId = ps.sessionId;
                         break;
                     }
+                }
+            }
+            if (matchedSessionId) {
+                const patch = {
+                    sunoTaskId: incomingTaskId,
+                    downloadUrl1: u1,
+                    downloadUrl2: u2,
+                    conversionId1: c1,
+                    conversionId2: c2,
+                };
+                if (tempMusicSessions.has(matchedSessionId) || !getPaidMusicSession(matchedSessionId)?.paid) {
+                    upsertTempMusicSession(matchedSessionId, patch, { preserveTimestamps: true });
+                }
+                if (getPaidMusicSession(matchedSessionId)?.paid) {
+                    upsertPaidMusicSession(matchedSessionId, patch);
+                    const baseUrl = getBaseUrl(req);
+                    setTimeout(() => sendMusicReadyEmailIfEligible(matchedSessionId, baseUrl).catch(console.error), 0);
                 }
             }
         }
@@ -3765,21 +3915,24 @@ app.post("/api/music-session/save", (req, res) => {
     }
 });
 
-app.get("/api/music-session", (req, res) => {
+app.get("/api/music-session", async (req, res) => {
     const sessionId = req.query.session_id;
     if (!sessionId) {
         return res.status(400).json({ error: "session_id e obrigatorio." });
     }
 
-    const session = getTempMusicSession(sessionId) || getPaidMusicSession(sessionId);
+    let session = getTempMusicSession(sessionId) || getPaidMusicSession(sessionId);
     if (!session) {
         return res.status(404).json({ error: "Sessao temporaria nao encontrada ou expirada." });
+    }
+    if ((!session.downloadUrl1 || !session.downloadUrl2) && (session.sunoTaskId || session.conversionId1)) {
+        session = await tryRecoverSunoTracksForSession(session);
     }
 
     return res.json(serializeMusicSession(session, sessionId));
 });
 
-app.get("/api/music-library", (req, res) => {
+app.get("/api/music-library", async (req, res) => {
     let customerKey = String(req.query.customer_key || "").trim();
     let customerPhone = normalizeWhatsAppNumber(req.query.customer_phone || "");
     let customerEmail = normalizeEmailAddress(req.query.customer_email || "");
@@ -3803,6 +3956,16 @@ app.get("/api/music-library", (req, res) => {
         if (customerKey && sessionKey === customerKey && customerKey.length > 10) secureMatches.add(session);
         if (customerEmail && sessionEmail && sessionEmail === customerEmail) secureMatches.add(session);
     });
+
+    for (const matched of Array.from(secureMatches)) {
+        if (matched && (!matched.downloadUrl1 || !matched.downloadUrl2) && (matched.sunoTaskId || matched.conversionId1)) {
+            const refreshed = await tryRecoverSunoTracksForSession(matched);
+            if (refreshed && refreshed !== matched) {
+                secureMatches.delete(matched);
+                secureMatches.add(refreshed);
+            }
+        }
+    }
 
     let triggeredEmail = false;
     let missingEmailCount = 0;
@@ -4054,7 +4217,10 @@ async function syncStripeDisputesAndRefunds(force = false) {
 }
 
 app.get("/api/admin/orders-report", requireAdminAuth, async (req, res) => {
-    await syncStripeDisputesAndRefunds(req.query.sync === "1");
+    await Promise.all([
+        syncStripeDisputesAndRefunds(req.query.sync === "1"),
+        recoverRecentMissingAudioOrders(10),
+    ]);
     return res.json({
         items: getSortedOrderReports(),
         count: orderReports.size,
