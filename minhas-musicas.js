@@ -1239,7 +1239,7 @@ async function pollVideoStatus(sessionId, version, videoTaskId, btnElement) {
 }
 
 function printLyricsPdf(item) {
-    const printWindow = window.open("", "_blank", "width=820,height=980");
+    const printWindow = window.open("", "_blank", "width=860,height=1040");
     if (!printWindow) {
         alert("Please allow popups to download your lyrics PDF.");
         return;
@@ -1252,15 +1252,38 @@ function printLyricsPdf(item) {
     const date = formatDate(item.created_at || new Date().toISOString());
     const logoUrl = `${window.location.origin}/logo.png`;
 
-    const lyricsHtml = (item.lyrics || "")
-        .split("\n")
-        .map((line) => {
-            const trimmed = line.trim();
-            if (!trimmed) return `<div style="height:6px;"></div>`;
-            if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
-                return `<h3 class="section-label">${escapeHtml(trimmed.slice(1, -1))}</h3>`;
+    // Group lyrics into logical stanzas so multi-column mode never splits a verse awkwardly
+    const rawLines = String(item.lyrics || "").replace(/\r/g, "").split("\n");
+    const stanzas = [];
+    let currentStanza = [];
+    rawLines.forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+            if (currentStanza.length) {
+                stanzas.push(currentStanza);
+                currentStanza = [];
             }
-            return `<p class="lyric-line">${escapeHtml(trimmed)}</p>`;
+            return;
+        }
+        if (trimmed.startsWith("[") && trimmed.endsWith("]") && currentStanza.length) {
+            stanzas.push(currentStanza);
+            currentStanza = [];
+        }
+        currentStanza.push(trimmed);
+    });
+    if (currentStanza.length) stanzas.push(currentStanza);
+
+    const lyricsHtml = stanzas
+        .map((stanzaLines) => {
+            const inner = stanzaLines
+                .map((trimmed) => {
+                    if (trimmed.startsWith("[") && trimmed.endsWith("]")) {
+                        return `<h3 class="section-label">${escapeHtml(trimmed.slice(1, -1))}</h3>`;
+                    }
+                    return `<p class="lyric-line">${escapeHtml(trimmed)}</p>`;
+                })
+                .join("");
+            return `<div class="stanza-block">${inner}</div>`;
         })
         .join("");
 
@@ -1273,113 +1296,177 @@ function printLyricsPdf(item) {
             <link rel="preconnect" href="https://fonts.googleapis.com">
             <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;600;700&display=swap" rel="stylesheet">
             <style>
-                @page { size: A4; margin: 10mm; }
+                @page { size: A4 portrait; margin: 10mm; }
                 * { box-sizing: border-box; }
-                body {
-                    font-family: 'Cormorant Garamond', Georgia, serif;
-                    background: #f5efe6;
-                    color: #1f1916;
+                html, body {
                     margin: 0;
-                    padding: 16px;
+                    padding: 0;
+                    font-family: 'Cormorant Garamond', Georgia, serif;
+                    color: #1f1916;
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
                 }
-                .outer-frame {
-                    max-width: 720px;
-                    margin: 0 auto;
+                body {
+                    background: #f5efe6;
+                    padding: 16px;
+                    display: flex;
+                    justify-content: center;
+                }
+                /* Exact A4 printable area: 210mm - 20mm = 190mm wide; 297mm - 20mm = 277mm tall */
+                .a4-sheet {
+                    width: 190mm;
+                    height: 276mm;
                     background: #fdfbf7;
                     border: 2px solid #c9a270;
-                    padding: 8px;
+                    padding: 2.8mm;
+                    display: flex;
+                    flex-direction: column;
+                    overflow: hidden;
+                    page-break-inside: avoid;
+                    break-inside: avoid;
                 }
                 .inner-frame {
+                    flex: 1;
+                    min-height: 0;
                     border: 1px solid #e2cfa9;
-                    padding: 26px 36px 22px;
+                    padding: 7mm 10mm 6mm;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: space-between;
                     text-align: center;
                 }
+                .cert-header {
+                    flex-shrink: 0;
+                }
                 .logo-img {
-                    height: 62px;
+                    height: 15mm;
                     width: auto;
                     object-fit: contain;
-                    margin-bottom: 6px;
+                    margin-bottom: 1.5mm;
                 }
                 .brand-kicker {
                     font-family: 'Manrope', sans-serif;
-                    font-size: 9px;
+                    font-size: 8.5pt;
                     letter-spacing: 0.24em;
                     text-transform: uppercase;
                     color: #9e6b3b;
                     font-weight: 700;
-                    margin-bottom: 8px;
+                    margin-bottom: 2mm;
                 }
                 h1 {
-                    font-size: 28px;
-                    line-height: 1.15;
-                    margin: 0 0 6px;
+                    font-size: 22pt;
+                    line-height: 1.12;
+                    margin: 0 0 1.8mm;
                     color: #1f1916;
                     font-weight: 700;
                 }
                 .meta {
                     font-family: 'Manrope', sans-serif;
-                    font-size: 10.5px;
+                    font-size: 8.2pt;
                     color: #7c6f64;
                     letter-spacing: 0.04em;
                 }
                 .divider {
-                    width: 80px;
+                    width: 24mm;
                     height: 1px;
                     background: #c9a270;
-                    margin: 14px auto 16px;
+                    margin: 3.5mm auto 0;
+                }
+                .lyrics-stage {
+                    flex: 1;
+                    min-height: 0;
+                    display: flex;
+                    flex-direction: column;
+                    justify-content: center;
+                    padding: 3mm 0;
+                    overflow: hidden;
                 }
                 .lyrics-body {
                     text-align: center;
+                    --lyric-size: 12.5pt;
+                    --lyric-lh: 1.42;
+                    --stanza-gap: 3.8mm;
+                    --label-size: 7.6pt;
+                }
+                .lyrics-body.is-two-col {
+                    column-count: 2;
+                    column-gap: 8mm;
+                    column-rule: 1px solid rgba(201, 162, 112, 0.28);
+                    text-align: left;
+                }
+                .stanza-block {
+                    margin-bottom: var(--stanza-gap);
+                    break-inside: avoid;
+                    page-break-inside: avoid;
+                }
+                .stanza-block:last-child {
+                    margin-bottom: 0;
                 }
                 .section-label {
                     font-family: 'Manrope', sans-serif;
-                    font-size: 9px;
+                    font-size: var(--label-size);
                     letter-spacing: 0.18em;
                     text-transform: uppercase;
                     color: #9e6b3b;
                     font-weight: 700;
-                    margin: 12px 0 3px;
+                    margin: 0 0 1mm;
                 }
                 .lyric-line {
-                    margin: 1.5px 0;
-                    font-size: 13.5px;
-                    line-height: 1.38;
+                    margin: 0.4mm 0;
+                    font-size: var(--lyric-size);
+                    line-height: var(--lyric-lh);
                     color: #2c241e;
                     font-weight: 500;
                 }
                 .footer {
-                    margin-top: 20px;
-                    padding-top: 12px;
+                    flex-shrink: 0;
+                    padding-top: 3.2mm;
                     border-top: 1px solid #eadcc2;
                     font-family: 'Manrope', sans-serif;
-                    font-size: 10px;
+                    font-size: 8pt;
                     color: #8c7b6b;
+                    line-height: 1.45;
                 }
                 .footer a {
                     color: #9e6b3b;
                     font-weight: 700;
                     text-decoration: none;
-                    letter-spacing: 0.06em;
+                    letter-spacing: 0.05em;
                 }
                 @media print {
-                    body { background: #fff; padding: 0; }
-                    .outer-frame { max-width: 100%; border-color: #c9a270; }
+                    html, body {
+                        background: #ffffff;
+                        padding: 0;
+                        width: 190mm;
+                        height: 276mm;
+                        overflow: hidden;
+                    }
+                    .a4-sheet {
+                        width: 190mm;
+                        height: 276mm;
+                        margin: 0;
+                        border-color: #c9a270;
+                    }
                 }
             </style>
         </head>
         <body>
-            <div class="outer-frame">
+            <div class="a4-sheet" id="a4Sheet">
                 <div class="inner-frame">
-                    <img src="${logoUrl}" alt="Memory Tune" class="logo-img" onerror="this.style.display='none'">
-                    <div class="brand-kicker">Personalised Song Certificate</div>
-                    <h1>${title}</h1>
-                    <div class="meta">${occasion}${style ? " &bull; " + style : ""}${clientName ? " &bull; For " + clientName : ""} &bull; ${date}</div>
-                    <div class="divider"></div>
-                    <div class="lyrics-body">
-                        ${lyricsHtml}
+                    <div class="cert-header" id="certHeader">
+                        <img src="${logoUrl}" alt="Memory Tune" class="logo-img" id="certLogo" onerror="this.style.display='none'">
+                        <div class="brand-kicker">Personalised Song Certificate</div>
+                        <h1 id="certTitle">${title}</h1>
+                        <div class="meta">${occasion}${style ? " &bull; " + style : ""}${clientName ? " &bull; For " + clientName : ""} &bull; ${date}</div>
+                        <div class="divider"></div>
                     </div>
+
+                    <div class="lyrics-stage" id="lyricsStage">
+                        <div class="lyrics-body" id="lyricsBody">
+                            ${lyricsHtml}
+                        </div>
+                    </div>
+
                     <div class="footer">
                         Crafted with love by <strong>Memory Tune</strong><br>
                         <a href="https://memorytune.co.uk">https://memorytune.co.uk</a>
@@ -1387,8 +1474,61 @@ function printLyricsPdf(item) {
                 </div>
             </div>
             <script>
+                function fitLyricsToSingleA4() {
+                    const stage = document.getElementById("lyricsStage");
+                    const body = document.getElementById("lyricsBody");
+                    const logo = document.getElementById("certLogo");
+                    const titleEl = document.getElementById("certTitle");
+                    if (!stage || !body) return;
+
+                    // Step 1: Try generous single-column typography down to 9.5pt
+                    const singleSteps = [
+                        { size: "13.5pt", lh: "1.46", gap: "4.5mm", label: "8pt" },
+                        { size: "12.5pt", lh: "1.42", gap: "3.8mm", label: "7.6pt" },
+                        { size: "11.5pt", lh: "1.36", gap: "3.2mm", label: "7.4pt" },
+                        { size: "10.5pt", lh: "1.32", gap: "2.6mm", label: "7.2pt" },
+                        { size: "9.8pt",  lh: "1.28", gap: "2.1mm", label: "7pt" }
+                    ];
+                    body.classList.remove("is-two-col");
+                    for (const s of singleSteps) {
+                        body.style.setProperty("--lyric-size", s.size);
+                        body.style.setProperty("--lyric-lh", s.lh);
+                        body.style.setProperty("--stanza-gap", s.gap);
+                        body.style.setProperty("--label-size", s.label);
+                        if (body.scrollHeight <= stage.clientHeight) return;
+                    }
+
+                    // Step 2: Longer lyrics -> switch to balanced 2-column certificate layout
+                    if (logo) logo.style.height = "12mm";
+                    if (titleEl) titleEl.style.fontSize = "19pt";
+                    body.classList.add("is-two-col");
+                    const twoColSteps = [
+                        { size: "10.5pt", lh: "1.34", gap: "2.8mm", label: "7.2pt" },
+                        { size: "9.8pt",  lh: "1.30", gap: "2.3mm", label: "7pt" },
+                        { size: "9.0pt",  lh: "1.26", gap: "1.9mm", label: "6.8pt" },
+                        { size: "8.3pt",  lh: "1.22", gap: "1.5mm", label: "6.5pt" },
+                        { size: "7.6pt",  lh: "1.18", gap: "1.2mm", label: "6.2pt" },
+                        { size: "7.0pt",  lh: "1.15", gap: "1.0mm", label: "6pt" }
+                    ];
+                    for (const s of twoColSteps) {
+                        body.style.setProperty("--lyric-size", s.size);
+                        body.style.setProperty("--lyric-lh", s.lh);
+                        body.style.setProperty("--stanza-gap", s.gap);
+                        body.style.setProperty("--label-size", s.label);
+                        if (body.scrollHeight <= stage.clientHeight && body.scrollWidth <= stage.clientWidth + 4) return;
+                    }
+                }
+
                 window.onload = function() {
-                    setTimeout(function() { window.print(); }, 250);
+                    if (document.fonts && document.fonts.ready) {
+                        document.fonts.ready.then(function() {
+                            fitLyricsToSingleA4();
+                            setTimeout(function() { window.print(); }, 200);
+                        });
+                    } else {
+                        fitLyricsToSingleA4();
+                        setTimeout(function() { window.print(); }, 300);
+                    }
                 };
             </script>
         </body>
