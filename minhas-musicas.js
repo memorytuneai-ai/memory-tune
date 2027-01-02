@@ -791,8 +791,16 @@ function shortStyle(style) {
 }
 
 function renderLibraryItem(item) {
-    const statusClass = item.paid ? "is-paid" : "is-pending";
-    const statusLabel = item.paid ? "Payment approved" : "Payment pending";
+    const statusPillHtml = item.paid
+        ? `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:0.76rem;font-weight:700;background:#dcfce7;border:1px solid #86efac;color:#166534;white-space:nowrap;flex-shrink:0;">
+               <span style="width:6px;height:6px;border-radius:50%;background:#16a34a;display:inline-block;"></span>
+               <span>Paid &amp; Unlocked</span>
+           </span>`
+        : `<span style="display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;font-size:0.76rem;font-weight:700;background:#fef3c7;border:1px solid #f59e0b;color:#92400e;white-space:nowrap;flex-shrink:0;">
+               <span style="width:6px;height:6px;border-radius:50%;background:#d97706;display:inline-block;"></span>
+               <span>Payment pending</span>
+           </span>`;
+    const voiceLabel = `${normalizeVoiceGender(item.voice_gender)} Voice`;
     const previewUrl1 = item.preview_url_1 || item.download_url_1 || "";
     const previewUrl2 = item.preview_url_2 || item.download_url_2 || "";
     const priceStr = `£${getDisplayPriceGbp().toFixed(2)}`;
@@ -907,19 +915,29 @@ function renderLibraryItem(item) {
 
     return `
         <article class="library-card" data-session-id="${escapeHtml(item.session_id)}" data-paid="${item.paid ? "true" : "false"}" data-order-email="${escapeHtml((item.customer_email || "").toLowerCase())}">
-            <div class="library-card-head">
-                <div>
-                    <span class="result-badge">${escapeHtml(item.badge) || "Song ready"}</span>
-                    <h3>${escapeHtml(item.title) || "Your song is ready"}</h3>
-                    <p>${escapeHtml(item.subtitle) || "We found your temporary session."}</p>
-                </div>
-                <span class="library-payment-status ${statusClass}">${statusLabel}</span>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;">
+                <span style="color:#9b5c36;font-size:0.72rem;font-weight:800;letter-spacing:0.08em;text-transform:uppercase;">
+                    ${escapeHtml(item.badge) || "Song Studio"}
+                </span>
+                ${statusPillHtml}
             </div>
-            <div class="library-meta">
-                <span><i class="fa-regular fa-calendar"></i> ${formatDate(item.created_at || item.updated_at)}</span>
-                <span><i class="fa-solid fa-music"></i> ${escapeHtml(item.occasion) || "Special occasion"}</span>
-                <span><i class="fa-solid fa-wave-square"></i> ${escapeHtml(shortStyle(item.style))}</span>
-                <span><i class="fa-solid fa-microphone-lines"></i> Voice ${normalizeVoiceGender(item.voice_gender)}</span>
+            <div style="margin-bottom:12px;">
+                <h3 style="margin:0 0 3px;font-size:1.35rem;line-height:1.18;color:#241b17;">${escapeHtml(item.title) || "Your personalised song"}</h3>
+                ${item.subtitle ? `<p style="margin:0;font-size:0.84rem;line-height:1.4;color:#6e5b4e;">${escapeHtml(item.subtitle)}</p>` : ""}
+            </div>
+            <div style="background:#faf6f0;border:1px solid #ebe1d4;border-radius:13px;padding:10px 13px;margin-bottom:4px;font-size:0.8rem;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+                    <span style="color:#3d2f27;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                        <i class="fa-solid fa-music" style="color:#9b5c36;margin-right:5px;"></i>${escapeHtml(shortStyle(item.style))}
+                    </span>
+                    <span style="color:#7c6a5c;font-weight:600;flex-shrink:0;">
+                        <i class="fa-solid fa-microphone-lines" style="color:#9b5c36;margin-right:4px;"></i>${escapeHtml(voiceLabel)}
+                    </span>
+                </div>
+                <div style="border-top:1px dashed #e5d8c7;margin-top:7px;padding-top:7px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+                    <span style="color:#6b584b;font-weight:500;">Occasion: <strong style="color:#3d2f27;">${escapeHtml(item.occasion) || "Special occasion"}</strong></span>
+                    <span style="color:#8c7b6d;font-size:0.76rem;">${formatDate(item.created_at || item.updated_at)}</span>
+                </div>
             </div>
             ${unpaidPreviewBanner}
             <div class="library-audios">
