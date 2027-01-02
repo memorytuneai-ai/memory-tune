@@ -4445,7 +4445,7 @@ app.post("/api/payment/stripe/create", async (req, res) => {
                         unit_amount: Math.round(finalPrice * 100),
                         product_data: {
                             name: CHECKOUT_TITLE,
-                            description: "Single one-off payment — no subscription or recurring charges. Instant unlock of both full-length HD songs & Lyrics PDF.",
+                            description: "Single one-off payment — no subscription or recurring charges. Instant unlock of both full-length Hi-Fi songs & Lyrics PDF.",
                         },
                     },
                 },

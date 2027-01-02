@@ -834,8 +834,8 @@ function renderLibraryItem(item) {
 
     const paidDownloadButtons = item.paid
         ? `
-                <button type="button" class="btn btn-outline" data-action="download-1">Download version 1 (HD)</button>
-                <button type="button" class="btn btn-outline" data-action="download-2">Download version 2 (HD)</button>
+                <button type="button" class="btn btn-outline" data-action="download-1">Download version 1 (Hi-Fi)</button>
+                <button type="button" class="btn btn-outline" data-action="download-2">Download version 2 (Hi-Fi)</button>
                 ${getVideoButton(1, item.video_url_1, item.video_task_id_1)}
                 ${getVideoButton(2, item.video_url_2, item.video_task_id_2)}
                 <button type="button" class="btn btn-outline" data-action="download-lyrics-pdf"><i class="fa-solid fa-file-pdf"></i> Download Lyrics (PDF)</button>
@@ -903,7 +903,7 @@ function renderLibraryItem(item) {
     const unpaidPreviewBanner = item.paid
         ? ""
         : `<div style="margin: 12px 0 6px; padding: 11px 14px; border-radius: 12px; background: #fbf2e6; border: 1px solid #dfbe99; color: #3b2a1e; font-size: 0.84rem; line-height: 1.5;">
-                🎧 <strong style="color:#8a4f21;">1-minute preview:</strong> unlock both full ~3-minute HD songs below for a <strong style="color:#1f1916;">single one-off payment of ${priceStr}</strong> (no subscription or recurring charges).
+                🎧 <strong style="color:#8a4f21;">1-minute preview:</strong> unlock both full ~3-minute Hi-Fi songs below for a <strong style="color:#1f1916;">single one-off payment of ${priceStr}</strong> (no subscription or recurring charges).
            </div>`;
     const previewEndedHtml = item.paid
         ? ""
