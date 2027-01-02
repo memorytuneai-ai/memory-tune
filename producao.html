@@ -51,16 +51,20 @@
         .production-text-wrap span { font-size: 0.72rem !important; }
         .dual-players-grid { gap: 10px !important; margin-bottom: 12px !important; }
         .compact-player-card {
-            background: #202020;
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            border-radius: 12px;
-            padding: 10px 12px;
+            background: rgba(255, 255, 255, 0.035);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
+            padding: 11px 13px;
             display: flex;
             align-items: center;
             gap: 12px;
         }
         .compact-player-card.is-ready {
-            border-color: rgba(224, 159, 103, 0.45);
+            background: rgba(255, 255, 255, 0.045);
+            border-color: rgba(224, 159, 103, 0.18);
+        }
+        .step-card {
+            border-color: rgba(255, 255, 255, 0.05) !important;
         }
         .compact-play-btn {
             width: 40px;
@@ -152,7 +156,7 @@
         <div class="container studio-topbar">
             <a href="/" class="brand-link">
                 <img src="logo.png?v=memorytune-20260510" alt="Memory Tune" class="brand-logo" onerror="this.style.display='none'">
-                <div class="brand-title-block">
+                <div class="brand-title-block" translate="no">
                     <span class="brand-main-text">MEMORY TUNE</span>
                     <span class="brand-sub-text">SONG STUDIO</span>
                 </div>
@@ -190,8 +194,8 @@
                 <div class="waiting-lyrics-snippet" id="waitingLyricsSnippet"></div>
             </div>
 
-            <div style="margin-top: 8px; margin-bottom: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); color: #bfb8b0; font-size: 0.75rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                <i class="fa-solid fa-bookmark" style="color: #e09f67; margin-right: 4px;"></i>Saved in <strong style="color: #f3c89b;">My songs</strong> at the top &bull; access anytime
+            <div style="margin-top: 6px; margin-bottom: 12px; padding: 2px 6px; color: #9e968e; font-size: 0.75rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <i class="fa-solid fa-bookmark" style="color: #e09f67; margin-right: 5px;"></i>Saved in <strong style="color: #f3c89b;">My songs</strong> at the top &bull; access anytime
             </div>
 
             <div class="dual-players-grid">
@@ -239,7 +243,7 @@
             </div>
 
             <!-- High-Visibility Top Unlock CTA (immediately visible above the fold on mobile!) -->
-            <div id="topQuickUnlockBox" hidden style="margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(224, 159, 103, 0.10); border: 1px solid rgba(224, 159, 103, 0.36); text-align: center;">
+            <div id="topQuickUnlockBox" hidden style="margin-top: 14px; padding: 14px 12px; border-radius: 16px; background: rgba(224, 159, 103, 0.06); text-align: center;">
                 <div style="color: #eadfbf; font-size: 0.77rem; line-height: 1.35; margin-bottom: 9px;">
                     <i class="fa-solid fa-headphones" style="color: #e09f67; margin-right: 4px;"></i><strong>1-min preview:</strong> unlock both full ~3-min Hi-Fi songs &amp; Lyrics PDF
                 </div>
