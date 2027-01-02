@@ -1572,7 +1572,7 @@ setInterval(pruneExpiredTempMusicSessions, 15 * 60 * 1000);
 setInterval(pruneExpiredPaidMusicSessions, 15 * 60 * 1000);
 
 function getGeminiErrorMessage(data) {
-    return data?.error?.message || data?.error?.status || "Falha ao gerar a letra com o Gemini.";
+    return data?.error?.message || data?.error?.status || "Failed to generate lyrics with AI.";
 }
 
 function shouldRetryGemini(status, data) {
@@ -3215,7 +3215,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
                 refundDailyPreviewQuota(consumedQuotaKeys, consumedQuotaStamp);
                 shouldRefundCredit = false;
             }
-            return res.status(response.ok ? 502 : response.status).json({ error: data?.msg || data?.message || "Falha ao iniciar Suno via Kie AI." });
+            return res.status(response.ok ? 502 : response.status).json({ error: data?.msg || data?.message || "Failed to start music generation." });
         }
 
         const taskId = data?.data?.taskId || data?.taskId;
@@ -3254,7 +3254,7 @@ app.post("/api/music/create", aiRateLimit, async (req, res) => {
         if (shouldRefundCredit) {
             refundDailyPreviewQuota(consumedQuotaKeys, consumedQuotaStamp);
         }
-        return res.status(500).json({ error: error.message || "Erro interno ao iniciar Suno via Kie AI." });
+        return res.status(500).json({ error: error.message || "Internal error while starting music generation." });
     }
 });
 
@@ -3281,7 +3281,7 @@ app.get("/api/music/status", async (req, res) => {
         const data = await response.json();
 
         if (!response.ok || data?.code !== 200) {
-            return res.status(response.ok ? 502 : response.status).json({ error: data?.msg || data?.message || "Falha ao consultar Suno via Kie AI." });
+            return res.status(response.ok ? 502 : response.status).json({ error: data?.msg || data?.message || "Failed to check music generation status." });
         }
 
         const taskPayload = data?.data || data;
@@ -3317,7 +3317,7 @@ app.get("/api/music/status", async (req, res) => {
             provider: "kie-suno",
         });
     } catch (error) {
-        return res.status(500).json({ error: error.message || "Erro interno ao consultar Suno via Kie AI." });
+        return res.status(500).json({ error: error.message || "Internal error while checking music generation status." });
     }
 });
 
@@ -3918,12 +3918,12 @@ app.post("/api/music-session/save", (req, res) => {
 app.get("/api/music-session", async (req, res) => {
     const sessionId = req.query.session_id;
     if (!sessionId) {
-        return res.status(400).json({ error: "session_id e obrigatorio." });
+        return res.status(400).json({ error: "session_id is required." });
     }
 
     let session = getTempMusicSession(sessionId) || getPaidMusicSession(sessionId);
     if (!session) {
-        return res.status(404).json({ error: "Sessao temporaria nao encontrada ou expirada." });
+        return res.status(404).json({ error: "Temporary session not found or expired." });
     }
     if ((!session.downloadUrl1 || !session.downloadUrl2) && (session.sunoTaskId || session.conversionId1)) {
         session = await tryRecoverSunoTracksForSession(session);
@@ -3939,7 +3939,7 @@ app.get("/api/music-library", async (req, res) => {
     const sessionId = String(req.query.session_id || "").trim();
 
     if (!customerKey && !customerPhone && !customerEmail && !sessionId) {
-        return res.status(400).json({ error: "customer_email, customer_key, customer_phone ou session_id e obrigatorio." });
+        return res.status(400).json({ error: "customer_email, customer_key, customer_phone or session_id is required." });
     }
 
     pruneExpiredTempMusicSessions();
