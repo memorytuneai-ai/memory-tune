@@ -167,12 +167,12 @@
         <div id="funnelStepper"></div>
         <div class="step-card">
             <div class="step-header-box">
-                <span class="step-pill">Studio Production &bull; 1-Minute Previews</span>
+                <span class="step-pill" id="productionStepPill">Studio Production &bull; 1-Minute Previews</span>
                 <h1 class="step-main-title">Your personalised songs</h1>
-                <p class="step-desc">Listen to your 1-minute previews below as soon as each version finishes rendering.</p>
+                <p class="step-desc" id="productionStepDesc">Listen to your 1-minute previews below as soon as each version finishes rendering.</p>
             </div>
 
-            <div class="production-status-box">
+            <div class="production-status-box" id="productionStatusBox">
                 <div class="production-text-wrap">
                     <strong id="productionStatusText" style="display:flex; align-items:center;">
                         <span class="studio-eq" id="studioEq"><span></span><span></span><span></span><span></span><span></span></span>
@@ -190,14 +190,8 @@
                 <div class="waiting-lyrics-snippet" id="waitingLyricsSnippet"></div>
             </div>
 
-            <div style="margin-top: 12px; padding: 9px 14px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); color: #bfb8b0; font-size: 0.79rem; line-height: 1.45; text-align: center;">
-                <i class="fa-solid fa-bookmark" style="color: #e09f67; margin-right: 5px;"></i>
-                Your pending and paid songs are automatically saved in the <strong style="color: #f3c89b;">My songs</strong> tab at the top of the page (accessible anytime with your email).
-            </div>
-
-            <div id="previewInfoBanner" hidden style="margin: 14px 0 6px; padding: 10px 14px; border-radius: 10px; background: rgba(224, 159, 103, 0.1); border: 1px solid rgba(224, 159, 103, 0.28); color: #eadfbf; font-size: 0.82rem; line-height: 1.45; text-align: center;">
-                <i class="fa-solid fa-headphones" style="color:#e09f67; margin-right:5px;"></i>
-                <strong>1-minute studio preview:</strong> your full ~3-minute songs are already composed — unlock below for <strong class="js-dynamic-price">£2.99</strong> to hear every verse &amp; download both HD tracks.
+            <div style="margin-top: 8px; margin-bottom: 10px; padding: 6px 10px; border-radius: 10px; background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.08); color: #bfb8b0; font-size: 0.75rem; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                <i class="fa-solid fa-bookmark" style="color: #e09f67; margin-right: 4px;"></i>Saved in <strong style="color: #f3c89b;">My songs</strong> at the top &bull; access anytime
             </div>
 
             <div class="dual-players-grid">
@@ -241,6 +235,21 @@
                             <button type="button" class="js-jump-unlock" style="flex-shrink:0; background:#e09f67; color:#121212; border:none; border-radius:999px; padding:4px 10px; font-size:0.72rem; font-weight:800; cursor:pointer; white-space:nowrap;">Unlock &darr;</button>
                         </div>
                     </div>
+                </div>
+            </div>
+
+            <!-- High-Visibility Top Unlock CTA (immediately visible above the fold on mobile!) -->
+            <div id="topQuickUnlockBox" hidden style="margin-top: 12px; padding: 12px 14px; border-radius: 14px; background: rgba(224, 159, 103, 0.10); border: 1px solid rgba(224, 159, 103, 0.36); text-align: center;">
+                <div style="color: #eadfbf; font-size: 0.77rem; line-height: 1.35; margin-bottom: 9px;">
+                    <i class="fa-solid fa-headphones" style="color: #e09f67; margin-right: 4px;"></i><strong>1-min preview:</strong> unlock both full ~3-min HD songs &amp; Lyrics PDF
+                </div>
+                <button type="button" class="btn-checkout-stripe" id="btnTopStripeCheckout" disabled style="border-radius: 12px; padding: 12px 14px; font-size: 0.88rem; gap: 8px; white-space: nowrap;">
+                    <i class="fa-solid fa-lock" style="flex-shrink: 0;"></i>
+                    <span style="white-space: nowrap;">Unlock Full Songs &bull; £2.99</span>
+                    <i class="fa-solid fa-arrow-right" style="flex-shrink: 0;"></i>
+                </button>
+                <div style="margin-top: 7px; color: #bbf7d0; font-size: 0.73rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
+                    <i class="fa-solid fa-circle-check" style="color: #4ade80; margin-right: 4px;"></i>One-off payment &bull; Apple Pay, Google Pay &amp; Card
                 </div>
             </div>
 
@@ -316,9 +325,14 @@
         }
 
         const productionStatusText = document.getElementById("productionStatusLabel");
+        const productionStatusBox = document.getElementById("productionStatusBox");
+        const productionStepPill = document.getElementById("productionStepPill");
+        const productionStepDesc = document.getElementById("productionStepDesc");
         const studioEq = document.getElementById("studioEq");
         const studioMeterFill = document.getElementById("studioMeterFill");
         const btnStripeCheckout = document.getElementById("btnStripeCheckout");
+        const btnTopStripeCheckout = document.getElementById("btnTopStripeCheckout");
+        const topQuickUnlockBox = document.getElementById("topQuickUnlockBox");
         const waitingLyricsCard = document.getElementById("waitingLyricsCard");
         const waitingLyricsSnippet = document.getElementById("waitingLyricsSnippet");
 
@@ -434,13 +448,16 @@
         }
 
         function revealAllPlayers() {
-            const infoBanner = document.getElementById("previewInfoBanner");
-            if (infoBanner) infoBanner.hidden = false;
+            if (productionStatusBox) productionStatusBox.hidden = true;
+            if (productionStepPill) productionStepPill.innerHTML = '&#10003; Both Versions Ready &bull; 1-Min Previews';
+            if (productionStepDesc) productionStepDesc.hidden = true;
             document.getElementById("playerCard1").hidden = false;
             document.getElementById("playerCard2").hidden = false;
+            if (topQuickUnlockBox) topQuickUnlockBox.hidden = false;
             document.getElementById("unlockBox").hidden = false;
             if (waitingLyricsCard) waitingLyricsCard.hidden = true;
             btnStripeCheckout.disabled = false;
+            if (btnTopStripeCheckout) btnTopStripeCheckout.disabled = false;
         }
 
         if (state.audioUrl1 && state.audioUrl2) {
@@ -494,10 +511,15 @@
             }, 4500);
         }
 
-        btnStripeCheckout.addEventListener("click", async () => {
+        async function startStripeCheckoutFlow() {
             const activePrice = getActivePriceGbp();
+            const loadingHtml = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing secure checkout...';
             btnStripeCheckout.disabled = true;
-            btnStripeCheckout.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Preparing secure checkout...';
+            btnStripeCheckout.innerHTML = loadingHtml;
+            if (btnTopStripeCheckout) {
+                btnTopStripeCheckout.disabled = true;
+                btnTopStripeCheckout.innerHTML = loadingHtml;
+            }
             window.trackPixel("InitiateCheckout", {
                 content_name: "Personalised Song Master HD",
                 value: activePrice,
@@ -527,11 +549,19 @@
                 window.location.href = data.checkout_url;
             } catch (err) {
                 const priceStr = `£${getActivePriceGbp().toFixed(2)}`;
+                const restoreHtml = `<i class="fa-solid fa-lock" style="flex-shrink:0;"></i> <span style="white-space:nowrap;">Unlock Full Songs &bull; ${priceStr}</span> <i class="fa-solid fa-arrow-right" style="flex-shrink:0;"></i>`;
                 alert(err.message);
                 btnStripeCheckout.disabled = false;
-                btnStripeCheckout.innerHTML = `<i class="fa-solid fa-lock" style="flex-shrink:0;"></i> <span id="btnStripeCheckoutLabel" style="white-space:nowrap;">Unlock Full Songs &bull; ${priceStr}</span> <i class="fa-solid fa-arrow-right" style="flex-shrink:0;"></i>`;
+                btnStripeCheckout.innerHTML = restoreHtml;
+                if (btnTopStripeCheckout) {
+                    btnTopStripeCheckout.disabled = false;
+                    btnTopStripeCheckout.innerHTML = restoreHtml;
+                }
             }
-        });
+        }
+
+        btnStripeCheckout.addEventListener("click", startStripeCheckoutFlow);
+        btnTopStripeCheckout?.addEventListener("click", startStripeCheckoutFlow);
 
         document.addEventListener("contextmenu", (e) => {
             if (e.target.closest("audio") || e.target.closest(".spotify-track-card")) e.preventDefault();
